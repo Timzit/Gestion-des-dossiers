@@ -17847,48 +17847,32 @@ function onScrollHandler() {
           if (!currentUser) return false;
 
           // 1. DIRECTION : peut tout modifier
-          if (currentUser.role === "direction" || currentUser.role === "admin") return true;
+          if (currentUser.role === 'direction' || currentUser.role === 'admin') return true;
 
-          // 2. LOGISTIQUE : a accès uniquement à la validation hiérarchique, le reste s'affiche mais inmodifiable
-          if (currentUser.role === "logistique") {
-            if (champ === "validation_hierarchie" || champ === "validation_hierarchique") return true;
+          // 2. LOGISTIQUE : consultation de tout, ne modifie QUE la gestion des commandes
+          if (currentUser.role === 'logistique') return false;
+
+          // 3. SECRÉTARIAT : colonnes avant l'attribution division uniquement
+          if (currentUser.role === 'secretariat') {
+            const champsAutorises = [
+              'ref', 'type_dossier', 'partenaire', 'partenaire_nom', 'type_client',
+              'region', 'client', 'ref_client', 'date_reception', 'date_reception_cd',
+              'date_limite_depot', 'informations_client', 'contact_principal', 'poste_contact',
+              'telephone_contact', 'email_contact', 'type_consultation', 'consultation_alloti',
+              'designation', 'nom_projet'
+            ];
+            return champsAutorises.includes(champ);
+          }
+
+          // 4. Sous-division et Chargé de dossier : modifiables par la division concernée
+          if (champ === 'sous_division' || champ === 'charge_dossier') {
+            if (currentUser.role === 'division') {
+              const userD = (currentUser.division || '').trim().toLowerCase();
+              const dosD = (dossier.division || '').trim().toLowerCase();
+              return (dosD === userD) || ((userD === 'o&g' || userD === 'og') && (dosD === 'o&g' || dosD === 'og' || dosD === 'oil & gas' || dosD === 'oil and gas'));
+            }
             return false;
           }
-
-          // 3. SECRÉTARIAT : accès à gestion dossiers SAUF validation, attribution division/sous-division/chargé, état, proforma, commande fourn., commission, caution, marge, montant commande
-          if (currentUser.role === "secretariat") {
-            const champsBloquesSecretariat = [
-              "validation_hierarchie",
-              "validation_hierarchique",
-              "division",
-              "sous_division",
-              "charge_dossier",
-              "etat",
-              "proforma",
-              "fournisseurs",
-              "commande_fournisseurs",
-              "sofraico",
-              "commission_sofraico",
-              "commission_partenaire",
-              "caution",
-              "caution_applicable",
-              "caution_montant",
-              "caution_devise",
-              "caution_date_emission",
-              "caution_duree",
-              "caution_recuperee",
-              "marge",
-              "marge_dossier",
-              "montant_commande",
-              "ref_commande",
-              "date_reception_com"
-            ];
-            if (champsBloquesSecretariat.includes(champ)) return false;
-            return true;
-          }
-
-          // 4. Sous-division et Chargé de dossier : accessibles et modifiables par les divisions
-          if (champ === "sous_division" || champ === "charge_dossier") return true;
 
           // 5. DIVISION : vérifications strictes
           if (currentUser.role === "division") {
@@ -18829,7 +18813,7 @@ function onScrollHandler() {
           // 1.b Gestion des onglets : Secrétariat n'a accès qu'à Gestion Dossiers (Gestion Commande masquée)
           const tabCmdBtn = document.querySelector(".tab-btn[data-tab='commandes']");
           if (tabCmdBtn) {
-            tabCmdBtn.style.display = estSecretariat ? "none" : "inline-flex";
+            tabCmdBtn.style.display = "inline-flex";
           }
           if (estSecretariat) {
             const activeTab = document.querySelector(".tab-btn.active");
@@ -21414,7 +21398,7 @@ else if (colId === "nom_projet") {
               checkbox.checked = dossier.validation_hierarchie || false;
               checkbox.className = "checkbox-smart";
 
-              const peutModifierValidation = currentUser && (currentUser.role === 'direction' || currentUser.role === 'admin' || currentUser.role === 'logistique');
+              const peutModifierValidation = currentUser && (currentUser.role === 'direction' || currentUser.role === 'admin');
               if (!peutModifierValidation) {
                 checkbox.disabled = true;
                 checkbox.style.cursor = 'not-allowed';

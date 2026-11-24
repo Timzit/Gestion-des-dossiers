@@ -224,7 +224,7 @@
               }
               .status-ok { background: #d4edda; color: #155724; }
               .status-error { background: #f8d7da; color: #721c24; }
-              .save-indicator { background: #e3f2fd; color: #00529c; }
+              .save-indicator { background: #e3f2fd; color: #00529c; min-width: 135px; justify-content: center; white-space: nowrap; }
               .save-indicator.saving { background: #fff3e0; color: #e67e22; animation: pulse 1s infinite; }
               .save-indicator.saved { background: #d4edda; color: #28a745; animation: fadeOut 2s ease-out forwards; }
               .save-indicator.error { background: #f8d7da; color: #dc3545; }
@@ -468,7 +468,7 @@
               .data-table tbody tr:hover { filter: brightness(0.97); }
 
               .commande-table {
-                  min-width: 5150px;
+                  min-width: 6320px;
               }
               .commande-table th {
                   background: linear-gradient(135deg, #17a2b8, #138496);
@@ -522,6 +522,19 @@
                   align-items: center;
                   gap: 4px;
                   height: 26px;
+              }
+              .fournisseur-row-item.fournisseur-row-expanded {
+                  height: auto !important;
+                  max-height: none !important;
+                  min-height: 86px;
+                  gap: 4px;
+                  padding: 6px;
+              }
+              .fournisseur-row-item.fournisseur-row-expanded .fournisseur-row-item-content {
+                  height: auto !important;
+                  flex-direction: column;
+                  align-items: stretch;
+                  gap: 5px;
               }
               .fournisseur-case-blanche {
                   background: #ffffff !important;
@@ -1740,6 +1753,9 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
+          <button id="btnGestionPostesHeader" onclick="window.ouvrirModalGestionPostes()" class="btn-premium" style="background:#0284c7; color:white; border:none; font-weight:700; font-size:0.8rem; padding:7px 15px; border-radius:50px; cursor:pointer; display:none; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,0.15); transition:all 0.2s;" title="Contrôle des ordinateurs autorisés">
+            <i class="fas fa-desktop"></i> Postes <span id="badgePostesEnAttente" style="display:none; background:#ef4444; color:white; font-size:0.7rem; font-weight:800; padding:2px 7px; border-radius:12px; margin-left:3px; animation:pulse 1.5s infinite;">0</span>
+          </button>
           <button id="btnAideManuel" onclick="window.ouvrirManuelAide()" class="btn-premium" style="background:#ffc107; color:#003d75; border:none; font-weight:800; font-size:0.8rem; padding:7px 15px; border-radius:50px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,0.15); transition:all 0.2s;" onmouseover="this.style.background='#ffb300'" onmouseout="this.style.background='#ffc107'" title="Consulter le guide des boutons, tableaux et manuel des procédures">
             <i class="fas fa-question-circle" style="font-size:0.95rem;"></i> Aide & Manuel
           </button>
@@ -2420,32 +2436,37 @@
             <thead id="commandeHeader">
               <tr>
                 <th style="min-width: 170px;">N° Dossier</th>
-                <th style="min-width: 110px;">Dossier Achat</th>
-                <th style="min-width: 110px;">Dossier Vente</th>
+                <th style="min-width: 120px;">Dossier Vente</th>
+                <th style="min-width: 155px;">Dossier Achat</th>
                 <th style="min-width: 100px;">Division</th>
                 <th style="min-width: 115px;">État Commande</th>
                 <th style="min-width: 160px;">Client</th>
                 <th style="min-width: 130px;">Commande Réf</th>
                 <th style="min-width: 120px;">Montant</th>
                 <th style="min-width: 250px;">Commande Fournisseur</th>
-                <th style="min-width: 160px;">Marge</th>
-                <th style="min-width: 160px;">Commission</th>
-                <th style="min-width: 145px;">Date envoi</th>
-                <th style="min-width: 145px;">Date réception accusé</th>
-                <th style="min-width: 135px;">Livraison à</th>
-                <th style="min-width: 130px;">Délai fournisseur PR</th>
-                <th style="min-width: 145px;">Date réception PR</th>
-                <th style="min-width: 145px;">Date réception Sofraico</th>
-                <th style="min-width: 145px;">Date réception STC Co</th>
-                <th style="min-width: 135px;">Délai fournisseur réel</th>
-                <th style="min-width: 160px;">Retard fournisseur</th>
+                <th style="min-width: 180px;">N° Commande Fournisseur</th>
+                <th style="min-width: 150px;">Date d'envoi du PO</th>
+                <th style="min-width: 150px;">Accusé fournisseur</th>
+                <th style="min-width: 165px;">Délai disponibilité matériel</th>
+                <th style="min-width: 155px;">Date de disponibilité PR</th>
+                <th style="min-width: 155px;">Date de disponibilité réel</th>
+                <th style="min-width: 165px;">Retard fournisseur</th>
+                <th style="min-width: 160px;">Livraison à</th>
+                <th style="min-width: 180px;">Date réception Sofraico</th>
+                <th style="min-width: 165px;">Date autorisation d'expédition</th>
+                <th style="min-width: 145px;">Délai d'expédition PR</th>
+                <th style="min-width: 165px;">Date d'arrivage Alger PR</th>
+                <th style="min-width: 175px;">Arrivage du matériel à Alger</th>
+                <th style="min-width: 165px;">Retard expédition</th>
+                <th style="min-width: 165px;">Date de réception STCCo</th>
+                <th style="min-width: 150px;">Délai de dédouanement</th>
                 <th style="min-width: 135px;">Règlement Fournisseur</th>
                 <th style="min-width: 135px;">Règlement Sofraico</th>
                 <th style="min-width: 125px;">Délai client</th>
                 <th style="min-width: 125px;">Délai client réel</th>
                 <th style="min-width: 125px;">Retard client</th>
-                <th style="min-width: 110px;">Matériel livré</th>
-                <th style="min-width: 120px;">Pénalité</th>
+                <th style="min-width: 245px;">Matériel livré</th>
+                <th style="min-width: 215px;">Pénalité</th>
                 <th style="min-width: 110px;">PVRP signé</th>
                 <th style="min-width: 120px;">Date PVRP</th>
                 <th style="min-width: 100px;">Garantie</th>
@@ -2637,9 +2658,11 @@
         let charts = {};
           let allRowsData = [];
   const ROW_HEIGHT = 65;           // ajustez si besoin (hauteur moyenne d'une ligne)
-  let visibleStartIndex = 0;
-  let visibleEndIndex = 0;
+  let visibleStartIndex = -1;
+  let visibleEndIndex = -1;
   let scrollTimeout = null;
+  let lastRenderedScrollTop = -1;
+  let isRestoringScroll = false;
 let rowHeights = [];  // tableau des hauteurs réelles par index de ligne
 
   // ======================================================
@@ -2728,6 +2751,294 @@ function formatDateFR(dateStr) {
 function disabled(condition) {
     return condition ? 'disabled' : '';
 }
+        function escapeJsSingleQuote(str) {
+          return String(str || "")
+            .replace(/\\/g, "\\\\")
+            .replace(/'/g, "\\'")
+            .replace(/"/g, "&quot;")
+            .replace(/\r/g, "")
+            .replace(/\n/g, " ");
+        }
+
+        function afficherToastCommande(message, type = "info") {
+          const styles = {
+            info: "background:#0284c7;color:#ffffff;",
+            warning: "background:#f59e0b;color:#1e293b;",
+            error: "background:#dc2626;color:#ffffff;",
+            success: "background:#16a34a;color:#ffffff;",
+          };
+          const toast = document.createElement("div");
+          toast.style.cssText =
+            "position:fixed;bottom:22px;right:22px;padding:12px 18px;border-radius:10px;z-index:100000;font-size:0.8rem;font-weight:600;max-width:440px;box-shadow:0 8px 24px rgba(0,0,0,0.22);line-height:1.4;" +
+            (styles[type] || styles.info);
+          toast.innerHTML = message;
+          document.body.appendChild(toast);
+          setTimeout(() => toast.remove(), type === "error" ? 5000 : 4200);
+        }
+
+        function calculerDateAjoutJours(dateIso, nbJours) {
+          if (!dateIso || nbJours === null || nbJours === undefined || nbJours === "") return "";
+          const j = parseInt(nbJours, 10);
+          if (isNaN(j)) return "";
+          const date = parseDateLocal(dateIso);
+          if (!date) return "";
+          date.setDate(date.getDate() + j);
+          return formatDateISO(date);
+        }
+
+        function calculerDelaiDedouanement(d) {
+          if (!d || !d.date_reception_stcco || !d.date_reception_finale) return "-";
+          const dStcco = parseDateLocal(d.date_reception_stcco);
+          const dFinale = parseDateLocal(d.date_reception_finale);
+          if (!dStcco || !dFinale) return "-";
+          dStcco.setHours(0, 0, 0, 0);
+          dFinale.setHours(0, 0, 0, 0);
+          const diffJours = Math.round((dFinale - dStcco) / (1000 * 60 * 60 * 24));
+          return `${diffJours}j`;
+        }
+
+        function calculerRetardExpedition(d) {
+          if (!d) return { label: "-", jours: 0, isRetard: false, isOk: false, tooltip: "" };
+          let dateArrivagePR = "";
+          if (d.date_autorisation_expedition && d.delai_fournisseur_propose !== null && d.delai_fournisseur_propose !== undefined && d.delai_fournisseur_propose !== "") {
+            dateArrivagePR = calculerDateAjoutJours(d.date_autorisation_expedition, d.delai_fournisseur_propose);
+          }
+          if (!dateArrivagePR && d.date_reception_previsionnelle) {
+            dateArrivagePR = d.date_reception_previsionnelle;
+          }
+          if (!dateArrivagePR) {
+            return { label: "-", jours: 0, isRetard: false, isOk: false, tooltip: "" };
+          }
+          const prevue = parseDateLocal(dateArrivagePR);
+          if (!prevue) return { label: "-", jours: 0, isRetard: false, isOk: false, tooltip: "" };
+          prevue.setHours(0, 0, 0, 0);
+
+          if (d.date_reception_stcco) {
+            const reelle = parseDateLocal(d.date_reception_stcco);
+            if (!reelle) return { label: "-", jours: 0, isRetard: false, isOk: false, tooltip: "" };
+            reelle.setHours(0, 0, 0, 0);
+            const diff = Math.round((prevue - reelle) / (1000 * 60 * 60 * 24)); // <0 = retard, >0 = avance
+            const tooltip = `Arrivage Alger PR: ${dateArrivagePR} | Arrivage Alger réel: ${d.date_reception_stcco}`;
+            if (diff < 0) {
+              const retardJ = Math.abs(diff);
+              return { label: `-${retardJ}j`, jours: retardJ, isRetard: true, isOk: false, tooltip: `${tooltip} (Retard expédition de ${retardJ}j)` };
+            }
+            if (diff > 0) {
+              return { label: `+${diff}j`, jours: 0, isRetard: false, isOk: true, tooltip: `${tooltip} (Avance de ${diff}j)` };
+            }
+            return { label: "0j (À l'heure)", jours: 0, isRetard: false, isOk: true, tooltip };
+          } else {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const depasse = Math.round((today - prevue) / (1000 * 60 * 60 * 24));
+            if (depasse > 0) {
+              return { label: `-${depasse}j (Dépassé)`, jours: depasse, isRetard: true, isOk: false, tooltip: `Date d'arrivage Alger PR (${dateArrivagePR}) dépassée de ${depasse}j` };
+            }
+            return { label: "Dans les délais", jours: 0, isRetard: false, isOk: true, tooltip: `Arrivage Alger PR prévu le ${dateArrivagePR}` };
+          }
+        }
+
+        function calculerRetardDisponibiliteFournisseur(d) {
+          if (!d) {
+            return { label: "-", jours: 0, isRetard: false, isOk: false, alerteRelance: false, dateDispoPR: "", tooltip: "" };
+          }
+          let dateDispoPR = "";
+          if (d.date_reception_accuse && d.delai_disponibilite !== null && d.delai_disponibilite !== undefined && d.delai_disponibilite !== "") {
+            dateDispoPR = calculerDateAjoutJours(d.date_reception_accuse, d.delai_disponibilite);
+          }
+          if (!dateDispoPR && d.date_disponibilite_pr) {
+            dateDispoPR = d.date_disponibilite_pr;
+          }
+          if (!dateDispoPR) {
+            return { label: "-", jours: 0, isRetard: false, isOk: false, alerteRelance: false, dateDispoPR: "", tooltip: "" };
+          }
+          const prevue = parseDateLocal(dateDispoPR);
+          if (!prevue) {
+            return { label: "-", jours: 0, isRetard: false, isOk: false, alerteRelance: false, dateDispoPR: "", tooltip: "" };
+          }
+          prevue.setHours(0, 0, 0, 0);
+
+          if (d.date_disponibilite_reel) {
+            // Date de disponibilité réelle remplie :
+            // - Si retard (réelle > PR) : ROUGE avec signe MOINS (-Xj), PAS d'alerte
+            // - Si avancé (réelle < PR) : VERT avec signe PLUS (+Xj)
+            // - Si à l'heure (réelle === PR) : VERT (0j)
+            const reelle = parseDateLocal(d.date_disponibilite_reel);
+            if (!reelle) {
+              return { label: "-", jours: 0, isRetard: false, isOk: false, alerteRelance: false, dateDispoPR, tooltip: "" };
+            }
+            reelle.setHours(0, 0, 0, 0);
+            const diff = Math.round((prevue - reelle) / (1000 * 60 * 60 * 24)); // >0 = avance (+), <0 = retard (-)
+            const tooltip = `Date dispo PR: ${dateDispoPR} | Date dispo réelle: ${d.date_disponibilite_reel}`;
+            if (diff < 0) {
+              const retardJ = Math.abs(diff);
+              return {
+                label: `-${retardJ}j`,
+                jours: retardJ,
+                isRetard: true,
+                isOk: false,
+                alerteRelance: false, // Réel rempli -> alerte supprimée, reste rouge dans la case
+                dateDispoPR,
+                tooltip: `${tooltip} (Retard de ${retardJ}j)`,
+              };
+            }
+            if (diff > 0) {
+              return {
+                label: `+${diff}j`,
+                jours: 0,
+                isRetard: false,
+                isOk: true,
+                alerteRelance: false,
+                dateDispoPR,
+                tooltip: `${tooltip} (Avance de ${diff}j)`,
+              };
+            }
+            return {
+              label: "0j (À l'heure)",
+              jours: 0,
+              isRetard: false,
+              isOk: true,
+              alerteRelance: false,
+              dateDispoPR,
+              tooltip,
+            };
+          } else {
+            // Date de disponibilité réelle NON remplie :
+            // Si date de disponibilité PR dépassée -> ROUGE + ALERTE ROUGE "Relancer partenaire"
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const depasse = Math.round((today - prevue) / (1000 * 60 * 60 * 24));
+            if (depasse > 0) {
+              return {
+                label: `-${depasse}j (Relancer)`,
+                jours: depasse,
+                isRetard: true,
+                isOk: false,
+                alerteRelance: true,
+                dateDispoPR,
+                tooltip: `Date de disponibilité PR (${dateDispoPR}) dépassée de ${depasse}j — Relancer partenaire !`,
+              };
+            }
+            return {
+              label: "Dans les délais",
+              jours: 0,
+              isRetard: false,
+              isOk: true,
+              alerteRelance: false,
+              dateDispoPR,
+              tooltip: `Disponibilité PR prévue le ${dateDispoPR}`,
+            };
+          }
+        }
+
+        function getAnneeCommande(cmd) {
+          const dt = cmd && (cmd.date_creation_commande || cmd.created_at);
+          if (dt) {
+            const m = String(dt).match(/^(\d{4})/);
+            if (m) return m[1];
+            const dObj = new Date(dt);
+            if (!isNaN(dObj.getTime())) return String(dObj.getFullYear());
+          }
+          if (cmd && cmd.dossier_ref) {
+            const mRef = String(cmd.dossier_ref).match(/\/(\d{4})/);
+            if (mRef) return mRef[1];
+          }
+          return String(new Date().getFullYear());
+        }
+
+        function calculerSuggestionsDossiersCommandes() {
+          const suggestions = {};
+          if (!Array.isArray(commandesListe) || commandesListe.length === 0) return suggestions;
+
+          // Tri chronologique par date d'entrée (la 1re commande de l'année prend 001/année)
+          const valides = [...commandesListe].sort((a, b) => {
+            const dateA = a.date_creation_commande || a.created_at || "";
+            const dateB = b.date_creation_commande || b.created_at || "";
+            const cmp = String(dateA).localeCompare(String(dateB));
+            if (cmp !== 0) return cmp;
+            return (Number(a.id) || 0) - (Number(b.id) || 0);
+          });
+
+          const ventesPrises = new Set();
+          valides.forEach((c) => {
+            if (c.dossier_vente && String(c.dossier_vente).trim() !== "") {
+              ventesPrises.add(String(c.dossier_vente).trim().toLowerCase());
+            }
+          });
+
+          const compteursParAnnee = {};
+          const compteursVenteParAnnee = {};
+
+          valides.forEach((cmd) => {
+            const annee = getAnneeCommande(cmd);
+            compteursParAnnee[annee] = (compteursParAnnee[annee] || 0) + 1;
+            const suggAchat = `${String(compteursParAnnee[annee]).padStart(3, "0")}/${annee}`;
+
+            let suggVente = "";
+            if (cmd.dossier_vente && String(cmd.dossier_vente).trim() !== "") {
+              suggVente = String(cmd.dossier_vente).trim();
+            } else {
+              let numVente = (compteursVenteParAnnee[annee] || 0) + 1;
+              while (ventesPrises.has(`${String(numVente).padStart(3, "0")}/${annee}`.toLowerCase())) {
+                numVente++;
+              }
+              compteursVenteParAnnee[annee] = numVente;
+              suggVente = `${String(numVente).padStart(3, "0")}/${annee}`;
+              ventesPrises.add(suggVente.toLowerCase());
+            }
+
+            suggestions[cmd.id] = { vente: suggVente, achat: suggAchat };
+          });
+
+          return suggestions;
+        }
+
+        function trouverDoublonDossierVente(numero, commandeIdActuelle) {
+          const norm = (numero || "").trim().toLowerCase();
+          if (!norm) return null;
+          return (
+            commandesListe.find(
+              (c) =>
+                c.id !== commandeIdActuelle &&
+                c.dossier_vente &&
+                String(c.dossier_vente).trim().toLowerCase() === norm,
+            ) || null
+          );
+        }
+
+        function trouverDoublonsDossierAchat(numero, commandeIdActuelle, fournisseurNomActuel = null) {
+          const norm = (numero || "").trim().toLowerCase();
+          if (!norm) return [];
+          const occurrences = [];
+          for (const c of commandesListe) {
+            const refLabel = c.ref_commande || c.dossier_ref || `#${c.id}`;
+            const details = getFournisseursDetails(c);
+            let trouveDansDetails = false;
+            if (details && details.length > 0) {
+              for (const d of details) {
+                const isMemeCase =
+                  c.id === commandeIdActuelle &&
+                  fournisseurNomActuel !== null &&
+                  d.fournisseur_nom === fournisseurNomActuel;
+                if (isMemeCase) continue;
+                if (d.dossier_achat && String(d.dossier_achat).trim().toLowerCase() === norm) {
+                  occurrences.push(`${refLabel} (${d.fournisseur_nom || "Fournisseur"})`);
+                  trouveDansDetails = true;
+                }
+              }
+            }
+            if (
+              !trouveDansDetails &&
+              c.id !== commandeIdActuelle &&
+              c.dossier_achat &&
+              String(c.dossier_achat).trim().toLowerCase() === norm
+            ) {
+              occurrences.push(refLabel);
+            }
+          }
+          return occurrences;
+        }
+
         // Récupérer les détails d'une commande
         function getFournisseursDetails(commande) {
           if (!commande || !commande.fournisseurs_details) return [];
@@ -2753,15 +3064,44 @@ function disabled(condition) {
             return;
           }
 
+          const valeurNettoyee = typeof valeur === "string" ? valeur.trim() : valeur;
+
+          // Information non bloquante si le Dossier Achat se répète déjà ailleurs
+          if (champ === "dossier_achat" && valeurNettoyee !== "") {
+            const doublonsAchat = trouverDoublonsDossierAchat(valeurNettoyee, cmdId, fournisseurNom);
+            if (doublonsAchat.length > 0) {
+              afficherToastCommande(
+                `ℹ️ <strong>Information :</strong> Le dossier achat <strong>"${escapeHtml(valeurNettoyee)}"</strong> est déjà utilisé sur : ${escapeHtml(doublonsAchat.slice(0, 3).join(", "))}${doublonsAchat.length > 3 ? "…" : ""}.<br><small>La répétition est autorisée et enregistrée.</small>`,
+                "warning",
+              );
+            }
+          }
+
           showCmdSaving("start");
           try {
             let details = getFournisseursDetails(cmd);
+
+            const recalculerChampsAuto = (obj) => {
+              const valFinale = valeurNettoyee === "" && champ.startsWith("date_") ? null : valeurNettoyee;
+              const res = { ...obj, [champ]: valFinale };
+              // Date de disponibilité PR = Date réception accusé + Délai de disponibilité
+              if (champ === "date_reception_accuse" || champ === "delai_disponibilite") {
+                const calcDispo = calculerDateAjoutJours(res.date_reception_accuse, res.delai_disponibilite);
+                res.date_disponibilite_pr = calcDispo || null;
+              }
+              // Date réception PR = Date autorisation d'expédition + Délai d'expédition PR (delai_fournisseur_propose)
+              if (champ === "date_autorisation_expedition" || champ === "delai_fournisseur_propose") {
+                const calcRecept = calculerDateAjoutJours(res.date_autorisation_expedition, res.delai_fournisseur_propose);
+                res.date_reception_previsionnelle = calcRecept || null;
+              }
+              return res;
+            };
 
             let found = false;
             details = details.map((d) => {
               if (d.fournisseur_nom === fournisseurNom) {
                 found = true;
-                return { ...d, [champ]: valeur };
+                return recalculerChampsAuto(d);
               }
               return d;
             });
@@ -2770,13 +3110,18 @@ function disabled(condition) {
               const nouveau = {
                 fournisseur_nom: fournisseurNom,
                 fournisseur_reference: "",
+                dossier_achat: null,
                 marge_dossier: 0,
                 marge_devise: "€",
                 commission_partenaire: 0,
                 commission_devise: "€",
                 date_envoi_commande: null,
                 date_reception_accuse: null,
+                delai_disponibilite: null,
+                date_disponibilite_pr: null,
+                date_disponibilite_reel: null,
                 livraison_a: "STCCo",
+                date_autorisation_expedition: null,
                 delai_fournisseur_propose: null,
                 date_reception_previsionnelle: null,
                 date_reception_sofraico: null,
@@ -2784,13 +3129,18 @@ function disabled(condition) {
                 reglement_fournisseur: "non",
                 reglement_sofraico: "non",
               };
-              nouveau[champ] = valeur;
-              details.push(nouveau);
+              details.push(recalculerChampsAuto(nouveau));
+            }
+
+            const payloadUpdate = { fournisseurs_details: details };
+            if (champ === "dossier_achat" && details.length === 1) {
+              payloadUpdate.dossier_achat = valeurNettoyee || null;
+              cmd.dossier_achat = valeurNettoyee || null;
             }
 
             const { error } = await supabase
               .from("commandes")
-              .update({ fournisseurs_details: details })
+              .update(payloadUpdate)
               .eq("id", cmdId);
 
             if (error) throw error;
@@ -2798,6 +3148,9 @@ function disabled(condition) {
             cmd.fournisseurs_details = details;
             showCmdSaving("success");
             appliquerFiltresCommandes();
+            if (typeof window.actualiserToutesAlertes === "function") {
+              window.actualiserToutesAlertes();
+            }
           } catch (error) {
             showCmdSaving("error", error.message);
           }
@@ -3394,7 +3747,11 @@ async function detecterEtCreerCommande(dossier) {
                         commission_devise: "€",
                         date_envoi_commande: null,
                         date_reception_accuse: null,
+                        delai_disponibilite: null,
+                        date_disponibilite_pr: null,
+                        date_disponibilite_reel: null,
                         livraison_a: "STCCo",
+                        date_autorisation_expedition: null,
                         delai_fournisseur_propose: null,
                         date_reception_previsionnelle: null,
                         date_reception_sofraico: null,
@@ -3509,7 +3866,11 @@ async function detecterEtCreerCommande(dossier) {
                   commission_devise: "€",
                   date_envoi_commande: null,
                   date_reception_accuse: null,
+                  delai_disponibilite: null,
+                  date_disponibilite_pr: null,
+                  date_disponibilite_reel: null,
                   livraison_a: "STCCo",
+                  date_autorisation_expedition: null,
                   delai_fournisseur_propose: null,
                   date_reception_previsionnelle: null,
                   date_reception_sofraico: null,
@@ -3730,35 +4091,37 @@ async function detecterEtCreerCommande(dossier) {
 
             const cmdCreationDate = cmd.created_at || cmd.date_creation_commande || cmd.date_commande || maintenant.toISOString();
 
-            // 1. CALCULER LE RETARD FOURNISSEUR (Affiché en BLEU INFO)
+            // 1. ALERTE ROUGE RELANCER PARTENAIRE (Uniquement si date de disponibilité PR dépassée ET date de disponibilité réelle NON remplie)
+            // Dès que la date de disponibilité réelle est remplie, l'alerte disparaît automatiquement (la case reste rouge si en retard).
             let retardFournisseur = 0;
-            if (cmd.date_reception_accuse && cmd.delai_fournisseur_propose) {
-              const dateAccuse = new Date(cmd.date_reception_accuse);
-              const datePrevisionnelle = new Date(dateAccuse);
-              datePrevisionnelle.setDate(
-                dateAccuse.getDate() + parseInt(cmd.delai_fournisseur_propose),
-              );
-
-              let dateReception = null;
-              if (cmd.livraison_a === "STCCo") {
-                dateReception = cmd.date_reception_stcco
-                  ? new Date(cmd.date_reception_stcco)
-                  : null;
-              } else if (cmd.livraison_a === "Sofraico") {
-                dateReception = cmd.date_reception_sofraico
-                  ? new Date(cmd.date_reception_sofraico)
-                  : null;
+            let retardRelanceMax = 0;
+            let dateDispoAlerte = null;
+            const fournisseursARelancer = [];
+            const detailsCmdAlerte = getFournisseursDetails(cmd);
+            if (detailsCmdAlerte && detailsCmdAlerte.length > 0) {
+              for (const df of detailsCmdAlerte) {
+                const resRet = calculerRetardDisponibiliteFournisseur(df);
+                if (resRet.jours > retardFournisseur) {
+                  retardFournisseur = resRet.jours;
+                }
+                if (resRet.alerteRelance) {
+                  if (resRet.jours > retardRelanceMax) {
+                    retardRelanceMax = resRet.jours;
+                    dateDispoAlerte = resRet.dateDispoPR || df.date_reception_accuse || null;
+                  }
+                  fournisseursARelancer.push(`${df.fournisseur_nom || "Fournisseur"} (-${resRet.jours}j)`);
+                }
               }
-
-              if (dateReception && dateReception > datePrevisionnelle) {
-                const diffTime = Math.abs(dateReception - datePrevisionnelle);
-                retardFournisseur = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            } else {
+              const resRet = calculerRetardDisponibiliteFournisseur(cmd);
+              retardFournisseur = resRet.jours;
+              if (resRet.alerteRelance) {
+                retardRelanceMax = resRet.jours;
+                dateDispoAlerte = resRet.dateDispoPR || cmd.date_reception_accuse || null;
               }
             }
 
-            const isRetardFournIgnore = cmd.retard_fournisseur_ignore || (localStorage.getItem("retard_fourn_ignored_" + cmd.id) === "true");
-
-            if (retardFournisseur > 0 && !isRetardFournIgnore) {
+            if (retardRelanceMax > 0) {
               alertes.push({
                 id: cmd.id,
                 type: "commande",
@@ -3767,12 +4130,11 @@ async function detecterEtCreerCommande(dossier) {
                 ref_commande: cmd.ref_commande || "N/A",
                 client: cmd.client || "Client non spécifié",
                 division: cmdDivision,
-                priorite: "INFO", // Reste pour infos en BLEU
-                sujet: `🚚 Retard fournisseur (+${retardFournisseur}j)`,
-                detail: `Retard de ${retardFournisseur} jour(s) constaté sur la livraison fournisseur`,
-                date_alerte: cmd.date_livraison_fournisseur || cmd.date_reception_accuse || "Date inconnue",
-                date_creation_alerte: cmd.date_reception_stcco || cmd.date_reception_sofraico || cmdCreationDate,
-                canDismiss: true,
+                priorite: "URGENT", // ALERTE ROUGE : Relancer partenaire !
+                sujet: `🚨 Relancer partenaire — Disponibilité dépassée (-${retardRelanceMax}j)`,
+                detail: `Date de disponibilité PR dépassée de ${retardRelanceMax} jour(s) sans date réelle${fournisseursARelancer.length > 0 ? ` (${fournisseursARelancer.join(", ")})` : ""} — Veuillez relancer le partenaire !`,
+                date_alerte: dateDispoAlerte || cmd.date_reception_accuse || "Date inconnue",
+                date_creation_alerte: cmdCreationDate,
               });
             }
 
@@ -3837,11 +4199,16 @@ async function detecterEtCreerCommande(dossier) {
               });
             }
 
-            // 3. PÉNALITÉS APPLIQUÉES POUR RETARD CLIENT (Affichées en ROUGE URGENT)
-            const penaliteMnt = cmd.penalite_applicable
-              ? calculerPenalite(cmd.montant_commande, cmd.penalite_pct, retardClient || retardFournisseur)
-              : 0;
-            if (cmd.penalite_applicable && penaliteMnt > 0) {
+            // 3. PÉNALITÉS APPLIQUÉES POUR RETARD CLIENT (Affichées en BLEU INFO dans les alertes)
+            if (cmd.penalite_applicable) {
+              const penalitePctVal = parseFloat(cmd.penalite_pct) || 0;
+              const penaliteMntVal =
+                parseFloat(cmd.penalite_montant) > 0
+                  ? parseFloat(cmd.penalite_montant)
+                  : (parseFloat(cmd.montant_commande) > 0 && penalitePctVal > 0
+                      ? Math.round(((parseFloat(cmd.montant_commande) * penalitePctVal) / 100) * 100) / 100
+                      : 0);
+              const penaliteDev = cmd.penalite_devise || cmd.devise_commande || "DA";
               alertes.push({
                 id: cmd.id,
                 type: "commande",
@@ -3850,14 +4217,14 @@ async function detecterEtCreerCommande(dossier) {
                 ref_commande: cmd.ref_commande || "N/A",
                 client: cmd.client || "Client non spécifié",
                 division: cmdDivision,
-                priorite: "URGENT",
-                sujet: `🔴 Pénalité appliquée (${fmt(penaliteMnt)} ${cmd.penalite_devise || cmd.devise_commande || "DA"})`,
-                detail: `Pénalité de retard appliquée (${cmd.penalite_pct || 1}%/sem) pour ${retardClient || retardFournisseur} jour(s) de retard`,
+                priorite: "INFO", // Affiché en BLEU INFO
+                sujet: `ℹ️ Pénalité appliquée : ${fmt(penaliteMntVal)} ${penaliteDev} (${penalitePctVal}%)`,
+                detail: `Pénalité retard client appliquée : ${fmt(penaliteMntVal)} ${penaliteDev} (${penalitePctVal}%)${retardClient > 0 ? ` — Retard client : ${retardClient} jour(s)` : ""}`,
                 date_alerte: cmd.date_livraison_client || "Date inconnue",
                 date_creation_alerte: cmdCreationDate,
                 penalite: true,
-                montant: penaliteMnt,
-                devise: cmd.penalite_devise || cmd.devise_commande || "DA"
+                montant: penaliteMntVal,
+                devise: penaliteDev,
               });
             }
 
@@ -4142,8 +4509,8 @@ async function detecterEtCreerCommande(dossier) {
                           let iconHtml = "";
                           let sousTypeLabel = "";
                           if (alerte.sous_type === "retard_fournisseur") {
-                            iconHtml = '<i class="fas fa-truck" style="color:#2563eb;"></i>';
-                            sousTypeLabel = "Retard fournisseur (Info)";
+                            iconHtml = '<i class="fas fa-exclamation-triangle" style="color:#dc2626;"></i>';
+                            sousTypeLabel = "Relancer partenaire (Dispo dépassée)";
                           } else if (alerte.sous_type === "retard_client_en_cours") {
                             iconHtml = '<i class="fas fa-exclamation-triangle" style="color:#dc3545;"></i>';
                             sousTypeLabel = "Délai client dépassé (Non livré)";
@@ -4151,8 +4518,8 @@ async function detecterEtCreerCommande(dossier) {
                             iconHtml = '<i class="fas fa-info-circle" style="color:#2563eb;"></i>';
                             sousTypeLabel = "Retard client (Matériel livré)";
                           } else if (alerte.sous_type === "penalite_appliquee") {
-                            iconHtml = '<i class="fas fa-gavel" style="color:#dc2626;"></i>';
-                            sousTypeLabel = "Pénalité de retard appliquée";
+                            iconHtml = '<i class="fas fa-gavel" style="color:#2563eb;"></i>';
+                            sousTypeLabel = "Pénalité appliquée (Info)";
                           } else if (alerte.sous_type === "pvrp_non_signe") {
                             iconHtml = '<i class="fas fa-file-signature" style="color:#dc2626;"></i>';
                             sousTypeLabel = "PVRP non signé (Matériel livré)";
@@ -4480,7 +4847,11 @@ async function detecterEtCreerCommande(dossier) {
               commission_devise: "€",
               date_envoi_commande: null,
               date_reception_accuse: null,
+              delai_disponibilite: null,
+              date_disponibilite_pr: null,
+              date_disponibilite_reel: null,
               livraison_a: "STCCo",
+              date_autorisation_expedition: null,
               delai_fournisseur_propose: null,
               date_reception_previsionnelle: null,
               date_reception_sofraico: null,
@@ -4593,18 +4964,29 @@ async function detecterEtCreerCommande(dossier) {
         async function supprimerFacture(factureId) {
           showCmdSaving("start");
           try {
-            const { error } = await supabase
+            const { data, error } = await supabase
               .from("commandes_factures")
               .delete()
-              .eq("id", factureId);
+              .eq("id", factureId)
+              .select();
             if (error) {
               showCmdSaving("error", "Action refusée");
-              alert("Action refusée par les politiques de sécurité (RLS) : Seule la Direction peut supprimer une facture.\n(" + error.message + ")");
+              alert("Action refusée par les politiques de sécurité (RLS) : " + error.message);
               return;
             }
-            facturesListe = facturesListe.filter((f) => f.id !== factureId);
+            if (!data || data.length === 0) {
+              console.warn("⚠️ 0 facture supprimée dans Supabase pour id =", factureId);
+            }
+            facturesListe = facturesListe.filter((f) => String(f.id) !== String(factureId));
+            window.facturesListe = facturesListe;
             showCmdSaving("success");
             appliquerFiltresCommandes();
+            if (document.getElementById("facturesListeModal") && typeof afficherListeFactures === "function") {
+              afficherListeFactures();
+            }
+            if (typeof window.actualiserToutesAlertes === "function") {
+              window.actualiserToutesAlertes();
+            }
           } catch (error) {
             showCmdSaving("error", error.message);
             alert("Erreur lors de la suppression de la facture : " + error.message);
@@ -4839,41 +5221,30 @@ return formatDateISO(date);
           }
           return null;
         }
-        // Fonction pour valider le format d'un numéro de dossier (XXX/YYYY)
+        // Format libre autorisé pour Dossier Vente / Dossier Achat (aucun blocage de syntaxe)
         function validerFormatDossier(numero) {
-          if (!numero || numero.trim() === "") return true; // Vide est accepté
-          const regex = /^\d{3}\/\d{4}$/;
-          return regex.test(numero);
+          return true;
         }
 
         // Fonction pour vérifier si un dossier achat existe déjà (sans bloquer)
         function verifierDossierExistant(numero, commandeIdActuelle) {
-          if (!numero || numero.trim() === "") return false;
-
-          // Chercher dans toutes les commandes sauf celle en cours
-          const existe = commandesListe.some((cmd) => {
-            if (cmd.id === commandeIdActuelle) return false;
-            return cmd.dossier_achat === numero;
-          });
-
-          return existe;
+          return trouverDoublonsDossierAchat(numero, commandeIdActuelle).length > 0;
         }
 
         // Fonction pour vérifier si un dossier vente existe déjà
         function verifierDossierVenteExistant(numero, commandeIdActuelle) {
-          if (!numero || numero.trim() === "") return false;
-
-          const existe = commandesListe.some((cmd) => {
-            if (cmd.id === commandeIdActuelle) return false;
-            return cmd.dossier_vente === numero;
-          });
-
-          return existe;
+          return !!trouverDoublonDossierVente(numero, commandeIdActuelle);
         }
 
         function renderTableCommandes() {
           const tbody = document.getElementById("commandeBody");
           if (!tbody) return;
+          const cmdTableEl = document.getElementById("commandeTable");
+          const cmdWrapper = cmdTableEl ? cmdTableEl.closest(".table-wrapper") : null;
+          const cmdScrollTopAvant = cmdWrapper ? cmdWrapper.scrollTop : 0;
+          const cmdScrollLeftAvant = cmdWrapper ? cmdWrapper.scrollLeft : 0;
+
+          const suggestionsDossiers = calculerSuggestionsDossiersCommandes();
           tbody.innerHTML = "";
 
           for (const cmd of commandesFiltrees) {
@@ -4906,13 +5277,18 @@ return formatDateISO(date);
               detailsFournisseurs = cmd.commande_fournisseurs.map((f) => ({
                 fournisseur_nom: f.nom || "Fournisseur",
                 fournisseur_reference: f.reference || "",
+                dossier_achat: null,
                 marge_dossier: 0,
                 marge_devise: f.devise || "€",
                 commission_partenaire: 0,
                 commission_devise: f.devise || "€",
                 date_envoi_commande: null,
                 date_reception_accuse: null,
+                delai_disponibilite: null,
+                date_disponibilite_pr: null,
+                date_disponibilite_reel: null,
                 livraison_a: "STCCo",
+                date_autorisation_expedition: null,
                 delai_fournisseur_propose: "",
                 date_reception_previsionnelle: null,
                 date_reception_sofraico: null,
@@ -4995,119 +5371,168 @@ return formatDateISO(date);
               tdDossier.insertAdjacentHTML("beforeend", dateDisplay);
             tr.appendChild(tdDossier);
 
-            // ========== COLONNE 2: Dossier Achat ==========
-            const tdDossierAchat = document.createElement("td");
-            const inputAchat = document.createElement("input");
-            inputAchat.type = "text";
-            inputAchat.placeholder = "000/2024";
-            inputAchat.value = cmd.dossier_achat || "";
-            inputAchat.classList.add("input-smart");
-            inputAchat.style.width = "100px";
-            inputAchat.style.fontFamily = "monospace";
-            inputAchat.disabled = !peutModifier;
-            if (peutModifier) {
-              let timeoutId = null;
-              inputAchat.oninput = (e) => {
-                if (timeoutId) clearTimeout(timeoutId);
-                const valeur = e.target.value;
-                if (validerFormatDossier(valeur)) {
-                  inputAchat.style.borderColor = "#28a745";
-                  inputAchat.style.backgroundColor = "#d4edda";
-                } else if (valeur !== "") {
-                  inputAchat.style.borderColor = "#ffc107";
-                  inputAchat.style.backgroundColor = "#fff3cd";
-                } else {
-                  inputAchat.style.borderColor = "#dee2e6";
-                  inputAchat.style.backgroundColor = "white";
-                }
-                timeoutId = setTimeout(() => {
-                  const nouvelleValeur = inputAchat.value.trim();
-                  if (
-                    nouvelleValeur !== "" &&
-                    !validerFormatDossier(nouvelleValeur)
-                  ) {
-                    alert("❌ Format invalide ! Utilisez le format: 000/2024");
-                    inputAchat.style.borderColor = "#dc3545";
-                    inputAchat.style.backgroundColor = "#f8d7da";
-                    return;
-                  }
-                  if (verifierDossierExistant(nouvelleValeur, cmd.id)) {
-                    inputAchat.style.borderColor = "#ffc107";
-                    inputAchat.style.backgroundColor = "#fff3cd";
-                    const toast = document.createElement("div");
-                    toast.style.cssText =
-                      "position:fixed;bottom:20px;right:20px;background:#ffc107;color:#003d75;padding:10px 15px;border-radius:8px;z-index:10000;font-size:0.75rem;";
-                    toast.innerHTML = `⚠️ Attention: Le dossier achat "${escapeHtml(nouvelleValeur)}" existe déjà dans une autre commande !`;
-                    document.body.appendChild(toast);
-                    setTimeout(() => toast.remove(), 3000);
-                  } else {
-                    inputAchat.style.borderColor = "#dee2e6";
-                    inputAchat.style.backgroundColor = "white";
-                  }
-                  cmd.dossier_achat = nouvelleValeur;
-                  sauvegarderCommande(cmd);
-                }, 800);
-              };
-            }
-            tdDossierAchat.appendChild(inputAchat);
-            tr.appendChild(tdDossierAchat);
+            const suggCmd = suggestionsDossiers[cmd.id] || {
+              vente: `001/${getAnneeCommande(cmd)}`,
+              achat: `001/${getAnneeCommande(cmd)}`,
+            };
 
-            // ========== COLONNE 3: Dossier Vente ==========
+            // ========== COLONNE 2: Dossier Vente (avant Dossier Achat, unique, suggestion chronologique modifiable) ==========
             const tdDossierVente = document.createElement("td");
             const inputVente = document.createElement("input");
             inputVente.type = "text";
-            inputVente.placeholder = "000/2024";
-            inputVente.value = cmd.dossier_vente || "";
+            inputVente.placeholder = suggCmd.vente;
+            const estSuggestionVente = !cmd.dossier_vente || String(cmd.dossier_vente).trim() === "";
+            inputVente.value = estSuggestionVente ? suggCmd.vente : cmd.dossier_vente;
             inputVente.classList.add("input-smart");
-            inputVente.style.width = "100px";
+            inputVente.style.width = "108px";
             inputVente.style.fontFamily = "monospace";
+            inputVente.style.fontWeight = "700";
+            if (estSuggestionVente) {
+              inputVente.style.color = "#0284c7";
+              inputVente.style.fontStyle = "italic";
+              inputVente.title = `Suggestion automatique (${suggCmd.vente}) — modifiable librement (unique, ne se répète pas)`;
+            } else {
+              inputVente.style.color = "#003d75";
+              inputVente.title = "Dossier Vente enregistré (unique, modifiable librement)";
+            }
             inputVente.disabled = !peutModifier;
             if (peutModifier) {
-              let timeoutIdVente = null;
-              inputVente.oninput = (e) => {
-                if (timeoutIdVente) clearTimeout(timeoutIdVente);
-                const valeur = e.target.value;
-                if (validerFormatDossier(valeur)) {
-                  inputVente.style.borderColor = "#28a745";
-                  inputVente.style.backgroundColor = "#d4edda";
-                } else if (valeur !== "") {
-                  inputVente.style.borderColor = "#ffc107";
-                  inputVente.style.backgroundColor = "#fff3cd";
-                } else {
-                  inputVente.style.borderColor = "#dee2e6";
-                  inputVente.style.backgroundColor = "white";
-                }
-                timeoutIdVente = setTimeout(() => {
-                  const nouvelleValeur = inputVente.value.trim();
-                  if (
-                    nouvelleValeur !== "" &&
-                    !validerFormatDossier(nouvelleValeur)
-                  ) {
-                    alert("❌ Format invalide ! Utilisez le format: 000/2024");
-                    inputVente.style.borderColor = "#dc3545";
-                    inputVente.style.backgroundColor = "#f8d7da";
+              inputVente.onfocus = () => {
+                inputVente.style.fontStyle = "normal";
+              };
+              inputVente.onchange = () => {
+                const nouvelleValeur = inputVente.value.trim();
+                if (nouvelleValeur !== "") {
+                  const doublon = trouverDoublonDossierVente(nouvelleValeur, cmd.id);
+                  if (doublon) {
+                    inputVente.style.borderColor = "#dc2626";
+                    inputVente.style.backgroundColor = "#fee2e2";
+                    afficherToastCommande(
+                      `❌ <strong>Dossier Vente déjà utilisé !</strong><br>Le numéro <strong>"${escapeHtml(nouvelleValeur)}"</strong> existe déjà sur la commande <strong>${escapeHtml(doublon.ref_commande || doublon.dossier_ref || "")}</strong>.<br><small>Un Dossier Vente ne peut pas se répéter.</small>`,
+                      "error",
+                    );
+                    inputVente.value = cmd.dossier_vente || suggCmd.vente;
+                    setTimeout(() => {
+                      inputVente.style.borderColor = "#dee2e6";
+                      inputVente.style.backgroundColor = "white";
+                    }, 2200);
                     return;
                   }
-                  if (verifierDossierVenteExistant(nouvelleValeur, cmd.id)) {
-                    inputVente.style.borderColor = "#ffc107";
-                    inputVente.style.backgroundColor = "#fff3cd";
-                    const toast = document.createElement("div");
-                    toast.style.cssText =
-                      "position:fixed;bottom:20px;right:20px;background:#ffc107;color:#003d75;padding:10px 15px;border-radius:8px;z-index:10000;font-size:0.75rem;";
-                    toast.innerHTML = `⚠️ Attention: Le dossier vente "${escapeHtml(nouvelleValeur)}" existe déjà dans une autre commande !`;
-                    document.body.appendChild(toast);
-                    setTimeout(() => toast.remove(), 3000);
-                  } else {
-                    inputVente.style.borderColor = "#dee2e6";
-                    inputVente.style.backgroundColor = "white";
-                  }
-                  cmd.dossier_vente = nouvelleValeur;
-                  sauvegarderCommande(cmd);
-                }, 800);
+                }
+                inputVente.style.borderColor = "#16a34a";
+                inputVente.style.backgroundColor = "#dcfce7";
+                inputVente.style.color = "#003d75";
+                inputVente.style.fontStyle = "normal";
+                cmd.dossier_vente = nouvelleValeur || null;
+                sauvegarderCommande(cmd);
+                setTimeout(() => {
+                  inputVente.style.borderColor = "#dee2e6";
+                  inputVente.style.backgroundColor = "white";
+                }, 1400);
               };
             }
             tdDossierVente.appendChild(inputVente);
             tr.appendChild(tdDossierVente);
+
+            // ========== COLONNE 3: Dossier Achat (après Dossier Vente, suggestion chronologique modifiable, répétition autorisée avec info) ==========
+            const tdDossierAchat = document.createElement("td");
+            if (detailsFournisseurs && detailsFournisseurs.length > 0) {
+              let htmlAchat = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const valSauvee = d.dossier_achat || cmd.dossier_achat || "";
+                const estSuggAchat = !valSauvee || String(valSauvee).trim() === "";
+                const valAchat = estSuggAchat ? suggCmd.achat : valSauvee;
+                const doublonsExistants = !estSuggAchat
+                  ? trouverDoublonsDossierAchat(valAchat, cmd.id, d.fournisseur_nom)
+                  : [];
+                const isRepete = doublonsExistants.length > 0;
+                const titreAchat = isRepete
+                  ? `Dossier Achat partagé avec : ${doublonsExistants.join(", ")}`
+                  : (estSuggAchat
+                      ? `Suggestion automatique (${suggCmd.achat}) — modifiable librement`
+                      : "Dossier Achat enregistré (modifiable)");
+                const styleInputAchat = estSuggAchat
+                  ? "width: 100%; font-family: monospace; font-weight:700; color:#0284c7; font-style:italic;"
+                  : (isRepete
+                      ? "width: 100%; font-family: monospace; font-weight:700; color:#92400e; background:#fef3c7; border-color:#f59e0b;"
+                      : "width: 100%; font-family: monospace; font-weight:700; color:#003d75;");
+                htmlAchat += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${isRepete ? '#f59e0b' : '#00529c'};">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-folder" style="color:${isRepete ? '#d97706' : '#00529c'};"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="text" class="fournisseur-case-blanche" style="${styleInputAchat}"
+                            placeholder="${escapeHtml(suggCmd.achat)}"
+                            title="${escapeHtml(titreAchat)}"
+                            value="${escapeHtml(valAchat)}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'dossier_achat', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                    </div>
+                </div>`;
+              });
+              htmlAchat += '</div>';
+              tdDossierAchat.innerHTML = htmlAchat;
+            } else {
+              const inputAchat = document.createElement("input");
+              inputAchat.type = "text";
+              inputAchat.placeholder = suggCmd.achat;
+              const estSuggAchat = !cmd.dossier_achat || String(cmd.dossier_achat).trim() === "";
+              inputAchat.value = estSuggAchat ? suggCmd.achat : cmd.dossier_achat;
+              inputAchat.classList.add("input-smart");
+              inputAchat.style.width = "108px";
+              inputAchat.style.fontFamily = "monospace";
+              inputAchat.style.fontWeight = "700";
+              if (estSuggAchat) {
+                inputAchat.style.color = "#0284c7";
+                inputAchat.style.fontStyle = "italic";
+                inputAchat.title = `Suggestion automatique (${suggCmd.achat}) — modifiable librement`;
+              } else {
+                const doublons = trouverDoublonsDossierAchat(cmd.dossier_achat, cmd.id);
+                if (doublons.length > 0) {
+                  inputAchat.style.borderColor = "#f59e0b";
+                  inputAchat.style.backgroundColor = "#fef3c7";
+                  inputAchat.style.color = "#92400e";
+                  inputAchat.title = `Dossier Achat partagé avec : ${doublons.join(", ")}`;
+                } else {
+                  inputAchat.style.color = "#003d75";
+                }
+              }
+              inputAchat.disabled = !peutModifier;
+              if (peutModifier) {
+                inputAchat.onfocus = () => {
+                  inputAchat.style.fontStyle = "normal";
+                };
+                inputAchat.onchange = () => {
+                  const nouvelleValeur = inputAchat.value.trim();
+                  if (nouvelleValeur !== "") {
+                    const doublons = trouverDoublonsDossierAchat(nouvelleValeur, cmd.id);
+                    if (doublons.length > 0) {
+                      inputAchat.style.borderColor = "#f59e0b";
+                      inputAchat.style.backgroundColor = "#fef3c7";
+                      inputAchat.style.color = "#92400e";
+                      afficherToastCommande(
+                        `ℹ️ <strong>Information :</strong> Le dossier achat <strong>"${escapeHtml(nouvelleValeur)}"</strong> est déjà utilisé sur : ${escapeHtml(doublons.slice(0, 3).join(", "))}${doublons.length > 3 ? "…" : ""}.<br><small>La répétition est autorisée et enregistrée.</small>`,
+                        "warning",
+                      );
+                    } else {
+                      inputAchat.style.borderColor = "#16a34a";
+                      inputAchat.style.backgroundColor = "#dcfce7";
+                      inputAchat.style.color = "#003d75";
+                      setTimeout(() => {
+                        inputAchat.style.borderColor = "#dee2e6";
+                        inputAchat.style.backgroundColor = "white";
+                      }, 1400);
+                    }
+                  }
+                  cmd.dossier_achat = nouvelleValeur || null;
+                  sauvegarderCommande(cmd);
+                };
+              }
+              tdDossierAchat.appendChild(inputAchat);
+            }
+            tr.appendChild(tdDossierAchat);
 
             // ========== COLONNE 4: Division ==========
             const tdDivision = document.createElement("td");
@@ -5253,65 +5678,36 @@ return formatDateISO(date);
             }
             tr.appendChild(tdFournCmd);
 
-            // ========== COLONNE 10: MARGE ==========
-            const tdMarge = document.createElement("td");
+            // ========== COLONNE 9-bis: N° de Commande Fournisseur ==========
+            const tdNumCmdFourn = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
-              tdMarge.innerHTML =
+              tdNumCmdFourn.innerHTML =
                 '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
             } else {
-              let html = '<div class="fournisseur-cell-container">';
+              let htmlNum = '<div class="fournisseur-cell-container">';
               detailsFournisseurs.forEach((d) => {
-                html += `
+                const valNum = d.numero_commande || d.ref_commande || "";
+                htmlNum += `
                 <div class="fournisseur-row-item" style="border-left: 3px solid #00529c;">
                     <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-coins" style="color:#00529c;"></i>
+                        <i class="fas fa-file-invoice" style="color:#00529c;"></i>
                         <span>${escapeHtml(d.fournisseur_nom)}</span>
                     </div>
                     <div class="fournisseur-row-item-content">
-                        <input type="number" class="fournisseur-case-blanche" style="width: 72px;"
-                            value="${d.marge_dossier || 0}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'marge_dossier', this.value)">
-                        <select class="fournisseur-case-blanche" style="width: 50px; font-weight:700;"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'marge_devise', this.value)">
-                            ${devisesList.map((dev) => `<option value="${dev}" ${d.marge_devise === dev ? "selected" : ""}>${dev}</option>`).join("")}
-                        </select>
+                        <input type="text" class="fournisseur-case-blanche" style="width: 100%; font-weight:700; color:#003d75;"
+                            placeholder="N° commande..."
+                            value="${escapeHtml(valNum)}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'numero_commande', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
                     </div>
                 </div>`;
               });
-              html += "</div>";
-              tdMarge.innerHTML = html;
+              htmlNum += '</div>';
+              tdNumCmdFourn.innerHTML = htmlNum;
             }
-            tr.appendChild(tdMarge);
+            tr.appendChild(tdNumCmdFourn);
 
-            // ========== COLONNE 11: COMMISSION ==========
-            const tdCommission = document.createElement("td");
-            if (detailsFournisseurs.length === 0) {
-              tdCommission.innerHTML =
-                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
-            } else {
-              let html = '<div class="fournisseur-cell-container">';
-              detailsFournisseurs.forEach((d) => {
-                html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid #ffc107;">
-                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-handshake" style="color:#b78103;"></i>
-                        <span>${escapeHtml(d.fournisseur_nom)}</span>
-                    </div>
-                    <div class="fournisseur-row-item-content">
-                        <input type="number" class="fournisseur-case-blanche" style="width: 72px;"
-                            value="${d.commission_partenaire || 0}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'commission_partenaire', this.value)">
-                        <select class="fournisseur-case-blanche" style="width: 50px; font-weight:700;"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'commission_devise', this.value)">
-                            ${devisesList.map((dev) => `<option value="${dev}" ${d.commission_devise === dev ? "selected" : ""}>${dev}</option>`).join("")}
-                        </select>
-                    </div>
-                </div>`;
-              });
-              html += "</div>";
-              tdCommission.innerHTML = html;
-            }
-            tr.appendChild(tdCommission);
+
 
             // ========== COLONNE 12: DATE ENVOI ==========
             const tdEnvoi = document.createElement("td");
@@ -5356,7 +5752,8 @@ return formatDateISO(date);
                     <div class="fournisseur-row-item-content">
                         <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
                             value="${d.date_reception_accuse || ""}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'date_reception_accuse', this.value)">
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_accuse', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
                     </div>
                 </div>`;
               });
@@ -5365,7 +5762,131 @@ return formatDateISO(date);
             }
             tr.appendChild(tdAccuse);
 
-            // ========== COLONNE 14: LIVRAISON A ==========
+            // ========== NOUVELLE COLONNE A: DELAI DE DISPONIBILITE ==========
+            const tdDelaiDispo = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdDelaiDispo.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid #0284c7;">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-hourglass-half" style="color:#0284c7;"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="number" class="fournisseur-case-blanche" style="width: 70px;" placeholder="0"
+                            value="${d.delai_disponibilite != null ? d.delai_disponibilite : ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'delai_disponibilite', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                        <span style="font-weight:700; color:#6c757d; font-size:0.72rem;">jours</span>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdDelaiDispo.innerHTML = html;
+            }
+            tr.appendChild(tdDelaiDispo);
+
+            // ========== NOUVELLE COLONNE B: DATE DE DISPONIBILITE PR (auto = Date réception accusé + Délai de disponibilité) ==========
+            const tdDateDispoPR = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdDateDispoPR.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                let dateDispoPRVal = "";
+                if (d.date_reception_accuse && d.delai_disponibilite !== null && d.delai_disponibilite !== undefined && d.delai_disponibilite !== "") {
+                  dateDispoPRVal = calculerDateAjoutJours(d.date_reception_accuse, d.delai_disponibilite);
+                } else {
+                  dateDispoPRVal = d.date_disponibilite_pr || "";
+                }
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid #0284c7;">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-calendar-alt" style="color:#0284c7;"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="date" class="fournisseur-case-blanche" style="width: 100%; background:#f0f9ff; color:#0369a1; font-weight:700;"
+                            title="Calculé automatiquement : Date réception accusé + Délai de disponibilité"
+                            value="${dateDispoPRVal}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_disponibilite_pr', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdDateDispoPR.innerHTML = html;
+            }
+            tr.appendChild(tdDateDispoPR);
+
+            // ========== NOUVELLE COLONNE C: DATE DE DISPONIBILITE REEL ==========
+            const tdDateDispoReel = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdDateDispoReel.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid #0d9488;">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-calendar-check" style="color:#0d9488;"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
+                            value="${d.date_disponibilite_reel || ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_disponibilite_reel', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdDateDispoReel.innerHTML = html;
+            }
+            tr.appendChild(tdDateDispoReel);
+
+            // ========== COLONNE 18: RETARD FOURNISSEUR (entre Date de disponibilité réel et Livraison à) ==========
+            const tdRetardFourn = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdRetardFourn.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const resRetard = calculerRetardDisponibiliteFournisseur(d);
+                const retard = resRetard.label;
+                const isRetard = resRetard.isRetard;
+                const isOk = resRetard.isOk;
+
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${isRetard ? '#dc3545' : isOk ? '#198754' : '#ced4da'};" title="${escapeHtml(resRetard.tooltip || '')}">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas ${isRetard ? 'fa-exclamation-triangle' : isOk ? 'fa-check-circle' : 'fa-clock'}" style="color:${isRetard ? '#dc3545' : isOk ? '#198754' : '#6c757d'};"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <div class="case-retard-badge ${isRetard ? 'case-retard-alerte' : isOk ? 'case-retard-ok' : ''}" title="${escapeHtml(resRetard.tooltip || '')}">
+                            ${isRetard
+                              ? `<i class="fas fa-exclamation-circle"></i> <span>${escapeHtml(retard)}</span>`
+                              : isOk
+                                ? `<i class="fas fa-check-circle"></i> <span>${escapeHtml(retard)}</span>`
+                                : `<span style="color:#adb5bd;">-</span>`}
+                        </div>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdRetardFourn.innerHTML = html;
+            }
+            tr.appendChild(tdRetardFourn);
+
+            // ========== COLONNE LIVRAISON A (STCCo / Sofraico / Autre avec saisie libre) ==========
             const tdLivraisonA = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdLivraisonA.innerHTML =
@@ -5373,18 +5894,29 @@ return formatDateISO(date);
             } else {
               let html = '<div class="fournisseur-cell-container">';
               detailsFournisseurs.forEach((d) => {
+                const livVal = d.livraison_a || "STCCo";
+                const isAutreLiv = livVal === "Autre";
                 html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid #00529c;">
+                <div class="fournisseur-row-item ${isAutreLiv ? 'fournisseur-row-expanded' : ''}" style="border-left: 3px solid ${isAutreLiv ? '#7c3aed' : '#00529c'};">
                     <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-map-marker-alt" style="color:#00529c;"></i>
+                        <i class="fas fa-map-marker-alt" style="color:${isAutreLiv ? '#7c3aed' : '#00529c'};"></i>
                         <span>${escapeHtml(d.fournisseur_nom)}</span>
                     </div>
-                    <div class="fournisseur-row-item-content">
+                    <div class="fournisseur-row-item-content" style="flex-direction:column; gap:4px;">
                         <select class="fournisseur-case-blanche" style="width: 100%; font-weight:700;"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'livraison_a', this.value)">
-                            <option value="STCCo" ${d.livraison_a === "STCCo" ? "selected" : ""}>🏢 STCCo</option>
-                            <option value="Sofraico" ${d.livraison_a === "Sofraico" ? "selected" : ""}>🏭 Sofraico</option>
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'livraison_a', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                            <option value="STCCo" ${livVal === "STCCo" ? "selected" : ""}>🏢 STCCo (Alger)</option>
+                            <option value="Sofraico" ${livVal === "Sofraico" ? "selected" : ""}>🏭 Sofraico</option>
+                            <option value="Autre" ${isAutreLiv ? "selected" : ""}>✏️ Autre</option>
                         </select>
+                        ${isAutreLiv ? `
+                          <input type="text" class="fournisseur-case-blanche" style="width: 100%; font-size:0.7rem; font-weight:700; color:#5b21b6; background:#f5f3ff; border-color:#c4b5fd;"
+                              placeholder="Nom du lieu / partenaire..."
+                              value="${escapeHtml(d.livraison_a_autre || "")}"
+                              onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'livraison_a_autre', this.value)"
+                              ${!peutModifier ? 'disabled' : ''}>
+                        ` : ""}
                     </div>
                 </div>`;
               });
@@ -5393,7 +5925,85 @@ return formatDateISO(date);
             }
             tr.appendChild(tdLivraisonA);
 
-            // ========== COLONNE 15: DELAI FOURNISSEUR PROPOSE ==========
+            // ========== COLONNE DATE RECEPTION SOFRAICO (bloquée si STCCo, débloquée si Sofraico ou Autre avec nom tapé) ==========
+            const tdSofraico = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdSofraico.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const livVal = d.livraison_a || "STCCo";
+                const isBloqueStcco = livVal === "STCCo";
+                const isAutreLiv = livVal === "Autre";
+                const nomAutre = (d.livraison_a_autre || "").trim();
+                const labelDestination = isAutreLiv
+                  ? (nomAutre || "Autre")
+                  : (isBloqueStcco ? "Bloqué (STCCo)" : "Sofraico");
+                const borderCol = isBloqueStcco ? "#cbd5e1" : (isAutreLiv ? "#7c3aed" : "#00529c");
+                const iconClass = isBloqueStcco ? "fa-lock" : "fa-warehouse";
+                const iconColor = isBloqueStcco ? "#94a3b8" : (isAutreLiv ? "#7c3aed" : "#00529c");
+                const inputDisabled = (!peutModifier || isBloqueStcco) ? "disabled" : "";
+                const inputStyle = isBloqueStcco
+                  ? "width: 100%; background:#f1f5f9; color:#94a3b8; cursor:not-allowed; border-color:#e2e8f0;"
+                  : (isAutreLiv
+                      ? "width: 100%; background:#faf5ff; border-color:#c4b5fd; color:#4c1d95; font-weight:600;"
+                      : "width: 100%;");
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${borderCol}; ${isBloqueStcco ? 'opacity:0.75; background:#f8fafc;' : ''}">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)} — ${escapeHtml(labelDestination)}" style="justify-content:space-between; width:100%;">
+                        <span style="display:inline-flex; align-items:center; gap:4px; overflow:hidden; text-overflow:ellipsis;">
+                          <i class="fas ${iconClass}" style="color:${iconColor};"></i>
+                          <span style="${isAutreLiv ? 'color:#5b21b6; font-weight:800;' : ''}">${isAutreLiv ? escapeHtml(labelDestination) : escapeHtml(d.fournisseur_nom)}</span>
+                        </span>
+                        ${isAutreLiv
+                          ? `<span style="font-size:0.58rem; color:#64748b; font-weight:600; flex-shrink:0;">(${escapeHtml(d.fournisseur_nom)})</span>`
+                          : (!isBloqueStcco
+                              ? `<span style="font-size:0.58rem; background:#e0f2fe; color:#0369a1; padding:0 4px; border-radius:4px; font-weight:700; flex-shrink:0;">Sofraico</span>`
+                              : `<span style="font-size:0.58rem; color:#94a3b8; font-weight:600; flex-shrink:0;">Verrouillé</span>`)}
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="date" class="fournisseur-case-blanche" style="${inputStyle}"
+                            title="${isBloqueStcco ? 'Case bloquée car Livraison à = STCCo (Alger)' : `Date réception ${escapeHtml(labelDestination)}`}"
+                            value="${d.date_reception_sofraico || ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_sofraico', this.value)"
+                            ${inputDisabled}>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdSofraico.innerHTML = html;
+            }
+            tr.appendChild(tdSofraico);
+
+            // ========== NOUVELLE COLONNE D: DATE AUTORISATION D'EXPEDITION ==========
+            const tdDateAutorisationExp = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdDateAutorisationExp.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid #7c3aed;">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-shipping-fast" style="color:#7c3aed;"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
+                            value="${d.date_autorisation_expedition || ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_autorisation_expedition', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdDateAutorisationExp.innerHTML = html;
+            }
+            tr.appendChild(tdDateAutorisationExp);
+
+            // ========== COLONNE 15: DELAI D'EXPEDITION PR (anciennement Délai fournisseur PR) ==========
             const tdDelaiPropose = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdDelaiPropose.innerHTML =
@@ -5409,8 +6019,9 @@ return formatDateISO(date);
                     </div>
                     <div class="fournisseur-row-item-content">
                         <input type="number" class="fournisseur-case-blanche" style="width: 70px;" placeholder="0"
-                            value="${d.delai_fournisseur_propose || ""}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'delai_fournisseur_propose', this.value)">
+                            value="${d.delai_fournisseur_propose != null ? d.delai_fournisseur_propose : ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'delai_fournisseur_propose', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
                         <span style="font-weight:700; color:#6c757d; font-size:0.72rem;">jours</span>
                     </div>
                 </div>`;
@@ -5420,7 +6031,7 @@ return formatDateISO(date);
             }
             tr.appendChild(tdDelaiPropose);
 
-            // ========== COLONNE 16: DATE RECEPTION PREVISIONNELLE ==========
+            // ========== COLONNE 16: DATE RECEPTION PR (auto = Date autorisation d'expédition + Délai d'expédition PR) ==========
             const tdPrevisionnelle = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdPrevisionnelle.innerHTML =
@@ -5428,13 +6039,11 @@ return formatDateISO(date);
             } else {
               let html = '<div class="fournisseur-cell-container">';
               detailsFournisseurs.forEach((d) => {
-                let datePrevisVal = d.date_reception_previsionnelle || "";
-                if (!datePrevisVal && d.date_reception_accuse && d.delai_fournisseur_propose) {
-                  const date = parseDateLocal(d.date_reception_accuse);
-                  if (date) {
-                    date.setDate(date.getDate() + parseInt(d.delai_fournisseur_propose));
-                    datePrevisVal = formatDateISO(date);
-                  }
+                let datePrevisVal = "";
+                if (d.date_autorisation_expedition && d.delai_fournisseur_propose !== null && d.delai_fournisseur_propose !== undefined && d.delai_fournisseur_propose !== "") {
+                  datePrevisVal = calculerDateAjoutJours(d.date_autorisation_expedition, d.delai_fournisseur_propose);
+                } else {
+                  datePrevisVal = d.date_reception_previsionnelle || "";
                 }
                 html += `
                 <div class="fournisseur-row-item" style="border-left: 3px solid #6c757d;">
@@ -5443,9 +6052,11 @@ return formatDateISO(date);
                         <span>${escapeHtml(d.fournisseur_nom)}</span>
                     </div>
                     <div class="fournisseur-row-item-content">
-                        <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
+                        <input type="date" class="fournisseur-case-blanche" style="width: 100%; background:#f5f3ff; color:#5b21b6; font-weight:700;"
+                            title="Calculé automatiquement : Date autorisation d'expédition + Délai d'expédition PR"
                             value="${datePrevisVal}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'date_reception_previsionnelle', this.value)">
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_previsionnelle', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
                     </div>
                 </div>`;
               });
@@ -5454,33 +6065,9 @@ return formatDateISO(date);
             }
             tr.appendChild(tdPrevisionnelle);
 
-            // ========== COLONNE 17: DATE RECEPTION SOFRAICO ==========
-            const tdSofraico = document.createElement("td");
-            if (detailsFournisseurs.length === 0) {
-              tdSofraico.innerHTML =
-                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
-            } else {
-              let html = '<div class="fournisseur-cell-container">';
-              detailsFournisseurs.forEach((d) => {
-                html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid #00529c;">
-                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-warehouse" style="color:#00529c;"></i>
-                        <span>${escapeHtml(d.fournisseur_nom)}</span>
-                    </div>
-                    <div class="fournisseur-row-item-content">
-                        <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
-                            value="${d.date_reception_sofraico || ""}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'date_reception_sofraico', this.value)">
-                    </div>
-                </div>`;
-              });
-              html += "</div>";
-              tdSofraico.innerHTML = html;
-            }
-            tr.appendChild(tdSofraico);
 
-            // ========== COLONNE 18: DATE RECEPTION STC CO ==========
+
+            // ========== COLONNE 22: ARRIVAGE DU MATERIEL A ALGER ==========
             const tdSTCCo = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdSTCCo.innerHTML =
@@ -5497,7 +6084,8 @@ return formatDateISO(date);
                     <div class="fournisseur-row-item-content">
                         <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
                             value="${d.date_reception_stcco || ""}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeHtml(d.fournisseur_nom)}', 'date_reception_stcco', this.value)">
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_stcco', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
                     </div>
                 </div>`;
               });
@@ -5506,121 +6094,98 @@ return formatDateISO(date);
             }
             tr.appendChild(tdSTCCo);
 
-            // ========== COLONNE 19: DELAI REEL ==========
-            const tdDelaiReel = document.createElement("td");
+            // ========== COLONNE 23 (NOUVELLE): RETARD EXPEDITION (diff Arrivage du matériel à Alger vs Date d'arrivage Alger PR) ==========
+            const tdRetardExpedition = document.createElement("td");
+            let aRetardExpedition = false;
             if (detailsFournisseurs.length === 0) {
-              tdDelaiReel.innerHTML =
+              tdRetardExpedition.innerHTML =
                 '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
             } else {
               let html = '<div class="fournisseur-cell-container">';
               detailsFournisseurs.forEach((d) => {
-                let delaiReel = "-";
-                if (d.date_reception_accuse) {
-                  const dateReception =
-                    d.livraison_a === "STCCo"
-                      ? d.date_reception_stcco
-                      : d.date_reception_sofraico;
-                  if (dateReception) {
-                    const accuse = parseDateLocal(d.date_reception_accuse);
-                    const reception = parseDateLocal(dateReception);
-                    if (accuse && reception && reception >= accuse) {
-                      const diffTime = Math.abs(reception - accuse);
-                      delaiReel = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + "j";
-                    } else if (accuse && reception) {
-                      delaiReel = "0j";
-                    }
-                  }
-                }
+                const resExp = calculerRetardExpedition(d);
+                if (resExp.isRetard) aRetardExpedition = true;
                 html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid #00529c;">
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${resExp.isRetard ? '#dc3545' : resExp.isOk ? '#198754' : '#ced4da'}; ${resExp.isRetard ? 'background:#fff5f5; border-color:#fca5a5;' : ''}" title="${escapeHtml(resExp.tooltip || '')}">
                     <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-stopwatch" style="color:#00529c;"></i>
+                        <i class="fas ${resExp.isRetard ? 'fa-exclamation-triangle' : resExp.isOk ? 'fa-check-circle' : 'fa-shipping-fast'}" style="color:${resExp.isRetard ? '#dc3545' : resExp.isOk ? '#198754' : '#6c757d'};"></i>
                         <span>${escapeHtml(d.fournisseur_nom)}</span>
                     </div>
                     <div class="fournisseur-row-item-content">
-                        <div class="case-retard-badge case-delai-badge">
-                            ${escapeHtml(delaiReel)}
-                        </div>
-                    </div>
-                </div>`;
-              });
-              html += "</div>";
-              tdDelaiReel.innerHTML = html;
-            }
-            tr.appendChild(tdDelaiReel);
-
-            // ========== COLONNE 20: RETARD FOURNISSEUR ==========
-            const tdRetardFourn = document.createElement("td");
-            if (detailsFournisseurs.length === 0) {
-              tdRetardFourn.innerHTML =
-                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
-            } else {
-              let html = '<div class="fournisseur-cell-container">';
-              detailsFournisseurs.forEach((d) => {
-                let retard = "-";
-                let isRetard = false;
-                let isOk = false;
-
-                if (d.date_reception_accuse && d.delai_fournisseur_propose) {
-                  const datePrevis = parseDateLocal(d.date_reception_accuse);
-                  if (datePrevis) {
-                    datePrevis.setDate(
-                      datePrevis.getDate() + parseInt(d.delai_fournisseur_propose)
-                    );
-                    const dateReception =
-                      d.livraison_a === "STCCo"
-                        ? d.date_reception_stcco
-                        : d.date_reception_sofraico;
-
-                    if (dateReception) {
-                      const prevue = new Date(datePrevis);
-                      const reelle = parseDateLocal(dateReception);
-                      if (reelle && reelle > prevue) {
-                        const diffTime = Math.abs(reelle - prevue);
-                        const nb = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                        retard = `+${nb}j`;
-                        isRetard = true;
-                      } else {
-                        retard = "0j (À l'heure)";
-                        isOk = true;
-                      }
-                    } else {
-                      const today = new Date();
-                      today.setHours(0, 0, 0, 0);
-                      if (today > datePrevis) {
-                        const diffTime = Math.abs(today - datePrevis);
-                        const nb = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                        retard = `+${nb}j (En cours)`;
-                        isRetard = true;
-                      } else {
-                        retard = "Dans les délais";
-                        isOk = true;
-                      }
-                    }
-                  }
-                }
-
-                html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid ${isRetard ? '#dc3545' : isOk ? '#198754' : '#ced4da'};">
-                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas ${isRetard ? 'fa-exclamation-triangle' : isOk ? 'fa-check-circle' : 'fa-clock'}" style="color:${isRetard ? '#dc3545' : isOk ? '#198754' : '#6c757d'};"></i>
-                        <span>${escapeHtml(d.fournisseur_nom)}</span>
-                    </div>
-                    <div class="fournisseur-row-item-content">
-                        <div class="case-retard-badge ${isRetard ? 'case-retard-alerte' : isOk ? 'case-retard-ok' : ''}">
-                            ${isRetard 
-                              ? `<i class="fas fa-exclamation-circle"></i> <span>${escapeHtml(retard)}</span>` 
-                              : isOk 
-                                ? `<i class="fas fa-check-circle"></i> <span>${escapeHtml(retard)}</span>` 
+                        <div class="case-retard-badge ${resExp.isRetard ? 'case-retard-alerte' : resExp.isOk ? 'case-retard-ok' : ''}" title="${escapeHtml(resExp.tooltip || '')}">
+                            ${resExp.isRetard
+                              ? `<i class="fas fa-exclamation-circle"></i> <span>${escapeHtml(resExp.label)}</span>`
+                              : resExp.isOk
+                                ? `<i class="fas fa-check-circle"></i> <span>${escapeHtml(resExp.label)}</span>`
                                 : `<span style="color:#adb5bd;">-</span>`}
                         </div>
                     </div>
                 </div>`;
               });
               html += "</div>";
-              tdRetardFourn.innerHTML = html;
+              tdRetardExpedition.innerHTML = html;
             }
-            tr.appendChild(tdRetardFourn);
+            if (aRetardExpedition) {
+              tdRetardExpedition.style.backgroundColor = "#fee2e2";
+              tdRetardExpedition.style.border = "2px solid #dc2626";
+            }
+            tr.appendChild(tdRetardExpedition);
+
+            // ========== COLONNE 25 (NOUVELLE): DATE DE RECEPTION FINALE ==========
+            const tdReceptionFinale = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdReceptionFinale.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid #16a34a;">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-flag-checkered" style="color:#16a34a;"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
+                            value="${d.date_reception_finale || ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_finale', this.value)"
+                            ${!peutModifier ? 'disabled' : ''}>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdReceptionFinale.innerHTML = html;
+            }
+            tr.appendChild(tdReceptionFinale);
+
+            // ========== COLONNE 26 (NOUVELLE): DELAI DE DEDOUANEMENT (diff Date réception STC Co -> Date réception finale) ==========
+            const tdDelaiDedouanement = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdDelaiDedouanement.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const delaiDed = calculerDelaiDedouanement(d);
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid #0284c7;" title="Délai entre Arrivage du matériel à Alger et Date de réception STCCo">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas fa-stamp" style="color:#0284c7;"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <div class="case-retard-badge case-delai-badge">
+                            ${escapeHtml(delaiDed)}
+                        </div>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdDelaiDedouanement.innerHTML = html;
+            }
+            tr.appendChild(tdDelaiDedouanement);
+
+
 
             // ========== COLONNE 21: REGLEMENT FOURNISSEUR ==========
             const tdReglFournisseur = document.createElement("td");
@@ -5794,10 +6359,15 @@ return formatDateISO(date);
             }
             tr.appendChild(tdRetardClient);
 
-            // ========== COLONNE 26: Matériel livré ==========
+            // ========== COLONNE 32: Matériel livré (Oui / Non / Partiel avec Facturé Oui/Non + fournisseurs livrés & %) ==========
             const tdMateriel = document.createElement("td");
+            const matWrap = document.createElement("div");
+            matWrap.style.cssText = "display:flex; flex-direction:column; gap:6px; min-width:225px;";
+
             const selMateriel = document.createElement("select");
             selMateriel.classList.add("select-smart");
+            selMateriel.style.width = "100%";
+            selMateriel.style.fontWeight = "700";
             selMateriel.disabled = !peutModifier;
             ["non", "oui", "partiel"].forEach((opt) => {
               const option = document.createElement("option");
@@ -5808,7 +6378,7 @@ return formatDateISO(date);
                   : opt === "oui"
                     ? "✅ Oui"
                     : "🟡 Partiel";
-              if (cmd.materiel_livre === opt) option.selected = true;
+              if ((cmd.materiel_livre || "non") === opt) option.selected = true;
               selMateriel.appendChild(option);
             });
             if (peutModifier) {
@@ -5816,17 +6386,124 @@ return formatDateISO(date);
                 cmd.materiel_livre = e.target.value;
                 sauvegarderCommande(cmd);
                 renderTableCommandes();
+                if (typeof window.actualiserToutesAlertes === "function") {
+                  window.actualiserToutesAlertes();
+                }
               };
             }
-            tdMateriel.appendChild(selMateriel);
+            matWrap.appendChild(selMateriel);
+
+            if (cmd.materiel_livre === "partiel") {
+              const factPartielVal =
+                cmd.materiel_partiel_facture ||
+                (detailsFournisseurs[0] && detailsFournisseurs[0].partiel_facture) ||
+                "non";
+              const isPartielFacture = factPartielVal === "oui";
+
+              const partielBox = document.createElement("div");
+              partielBox.style.cssText =
+                "background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:6px 8px; display:flex; flex-direction:column; gap:6px; font-size:0.7rem;";
+
+              let partielHtml = `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding-bottom:4px; border-bottom:1px dashed #fde68a;">
+                  <span style="font-weight:700; color:#92400e;"><i class="fas fa-file-invoice"></i> Facturé :</span>
+                  <select class="fournisseur-case-blanche" style="width:92px; font-weight:700; font-size:0.68rem; color:${isPartielFacture ? '#166534' : '#92400e'}; background:${isPartielFacture ? '#dcfce7' : '#ffffff'}; border-color:${isPartielFacture ? '#86efac' : '#fcd34d'};"
+                    onchange="window.updateMaterielPartielFacture(${cmd.id}, this.value)"
+                    ${!peutModifier ? "disabled" : ""}>
+                    <option value="non" ${!isPartielFacture ? "selected" : ""}>❌ Non</option>
+                    <option value="oui" ${isPartielFacture ? "selected" : ""}>✅ Oui</option>
+                  </select>
+                </div>`;
+
+              if (detailsFournisseurs && detailsFournisseurs.length > 0) {
+                partielHtml += `<div style="display:flex; flex-direction:column; gap:4px;">`;
+                detailsFournisseurs.forEach((d) => {
+                  const estLivreF = d.livre_partiel === true;
+                  const pctF = d.pct_livre != null && d.pct_livre !== "" ? d.pct_livre : 0;
+                  partielHtml += `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; background:${estLivreF ? '#f0fdf4' : '#ffffff'}; border:1px solid ${estLivreF ? '#86efac' : '#e2e8f0'}; border-radius:6px; padding:3px 6px;">
+                      <label style="display:flex; align-items:center; gap:5px; cursor:pointer; flex:1; min-width:0; margin:0; font-weight:600; color:${estLivreF ? '#166534' : '#475569'};" title="${escapeHtml(d.fournisseur_nom)}">
+                        <input type="checkbox" ${estLivreF ? "checked" : ""} ${!peutModifier ? "disabled" : ""}
+                          style="width:14px; height:14px; cursor:pointer; margin:0;"
+                          onchange="window.updateMaterielPartielFourn(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'livre_partiel', this.checked)">
+                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(d.fournisseur_nom)}</span>
+                      </label>
+                      <div style="display:flex; align-items:center; gap:2px; flex-shrink:0;">
+                        <input type="number" min="0" max="100" step="1" class="fournisseur-case-blanche"
+                          style="width:48px; text-align:right; font-weight:700; padding:1px 4px; font-size:0.68rem;"
+                          value="${pctF}" placeholder="0"
+                          title="Pourcentage livré par ${escapeHtml(d.fournisseur_nom)}"
+                          ${!peutModifier ? "disabled" : ""}
+                          onchange="window.updateMaterielPartielFourn(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'pct_livre', this.value)">
+                        <span style="font-weight:700; color:#64748b; font-size:0.68rem;">%</span>
+                      </div>
+                    </div>`;
+                });
+                partielHtml += `</div>`;
+              } else {
+                partielHtml += `<div style="color:#64748b; font-size:0.66rem; font-style:italic;">Aucun fournisseur lié</div>`;
+              }
+
+              partielBox.innerHTML = partielHtml;
+              matWrap.appendChild(partielBox);
+            }
+
+            tdMateriel.appendChild(matWrap);
             tr.appendChild(tdMateriel);
 
-            // ========== COLONNE 27: Pénalité ==========
+            // ========== COLONNE 33: Pénalité (Oui/Non, case ROUGE si Oui, Montant + % + Devise, alerte info en BLEU) ==========
             const tdPenalite = document.createElement("td");
+            const isPenaliteAppl = cmd.penalite_applicable === true;
+            const penPct = cmd.penalite_pct != null ? cmd.penalite_pct : 0;
+            const penMt = cmd.penalite_montant != null ? cmd.penalite_montant : 0;
+            const penDev = cmd.penalite_devise || cmd.devise_commande || "DA";
+
+            if (isPenaliteAppl) {
+              tdPenalite.style.backgroundColor = "#fee2e2";
+              tdPenalite.style.border = "2px solid #dc2626";
+            }
+
             tdPenalite.innerHTML = `
-            <input type="checkbox" class="checkbox-smart" ${cmd.penalite_applicable ? "checked" : ""} ${!peutModifier ? "disabled" : ""} onchange="window.updatePenaliteAppl(${cmd.id}, this.checked)">
-            <input type="number" class="input-smart" value="${cmd.penalite_pct || 0}" style="width:50px;" ${!peutModifier ? "disabled" : ""} onchange="window.updatePenalitePct(${cmd.id}, this.value)"> %
-        `;
+              <div style="display:flex; flex-direction:column; gap:5px; min-width:195px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                  <span style="font-size:0.7rem; font-weight:700; color:${isPenaliteAppl ? '#991b1b' : '#475569'};">
+                    ${isPenaliteAppl ? '<i class="fas fa-exclamation-triangle" style="color:#dc2626;"></i> Appliquée :' : 'Appliquée :'}
+                  </span>
+                  <select class="select-smart" style="width:92px; font-weight:700; font-size:0.72rem; padding:3px 6px; color:${isPenaliteAppl ? '#dc2626' : '#475569'}; background:${isPenaliteAppl ? '#fff5f5' : '#ffffff'}; border-color:${isPenaliteAppl ? '#ef4444' : '#cbd5e1'};"
+                    ${!peutModifier ? "disabled" : ""}
+                    onchange="window.updatePenaliteAppl(${cmd.id}, this.value === 'oui')">
+                    <option value="non" ${!isPenaliteAppl ? "selected" : ""}>❌ Non</option>
+                    <option value="oui" ${isPenaliteAppl ? "selected" : ""}>🔴 Oui</option>
+                  </select>
+                </div>
+                ${isPenaliteAppl ? `
+                  <div style="display:flex; align-items:center; gap:4px; background:white; border:1px solid #fca5a5; border-radius:6px; padding:4px 6px;">
+                    <span style="font-size:0.66rem; font-weight:700; color:#991b1b;">% :</span>
+                    <input type="number" step="0.1" min="0" max="100" class="fournisseur-case-blanche"
+                      style="width:52px; text-align:right; font-weight:700; color:#dc2626; font-size:0.7rem;"
+                      value="${penPct}" placeholder="%"
+                      title="Pourcentage de pénalité"
+                      ${!peutModifier ? "disabled" : ""}
+                      onchange="window.updatePenalitePct(${cmd.id}, this.value)">
+                    <span style="font-size:0.68rem; font-weight:700; color:#991b1b;">%</span>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:4px; background:white; border:1px solid #fca5a5; border-radius:6px; padding:4px 6px;">
+                    <span style="font-size:0.66rem; font-weight:700; color:#991b1b;">Mt :</span>
+                    <input type="number" step="0.01" min="0" class="fournisseur-case-blanche"
+                      style="width:86px; text-align:right; font-weight:700; color:#dc2626; font-size:0.7rem;"
+                      value="${penMt}" placeholder="Montant"
+                      title="Montant de la pénalité"
+                      ${!peutModifier ? "disabled" : ""}
+                      onchange="window.updatePenaliteMt(${cmd.id}, this.value)">
+                    <select class="fournisseur-case-blanche" style="width:46px; font-weight:700; font-size:0.68rem;"
+                      ${!peutModifier ? "disabled" : ""}
+                      onchange="window.updatePenaliteDev(${cmd.id}, this.value)">
+                      ${devisesList.map((dev) => `<option value="${dev}" ${penDev === dev ? "selected" : ""}>${dev}</option>`).join("")}
+                    </select>
+                  </div>
+                ` : ""}
+              </div>
+            `;
             tr.appendChild(tdPenalite);
 
             // ========== COLONNE 28: PVRP ==========
@@ -6248,7 +6925,7 @@ return formatDateISO(date);
                         <div style="display:flex; align-items:center; gap:4px;">
                           <span style="font-weight:800; color:${cardColor}; white-space:nowrap;">${Number(f.montant_ht || phaseMt).toLocaleString("fr-FR")} ${escapeHtml(f.devise || deviseRetenue)}</span>
                           ${peutModifier ? `
-                            <button onclick="if(confirm('Supprimer définitivement la facture RG ' + (f.numero_facture || '') + ' ?')) window.supprimerFacture(${f.id})" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:0.72rem; padding:1px 3px; border-radius:3px; line-height:1;" title="Supprimer cette facture RG" onmouseover="this.style.color='#991b1b'; this.style.background='#fee2e2';" onmouseout="this.style.color='#ef4444'; this.style.background='transparent';">
+                            <button onclick="if(confirm('Supprimer définitivement la facture RG ${escapeJsSingleQuote(f.numero_facture || "")} ?')) window.supprimerFacture(${f.id})" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:0.72rem; padding:1px 3px; border-radius:3px; line-height:1;" title="Supprimer cette facture RG" onmouseover="this.style.color='#991b1b'; this.style.background='#fee2e2';" onmouseout="this.style.color='#ef4444'; this.style.background='transparent';">
                               <i class="fas fa-trash-alt"></i>
                             </button>
                           ` : ''}
@@ -6432,7 +7109,7 @@ return formatDateISO(date);
                 } else {
                   franchiseBadgeHtml = `
                   <div style="margin-top:3px; font-size:0.6rem; color:#854d0e; font-weight:600;">
-                    <span style="background:#fef3c7; color:#854d0e; padding:1px 4px; border-radius:2px; border:1px solid #fde047;">ðŸ“„ Montant HT (Franchise TVA)</span>
+                    <span style="background:#fef3c7; color:#854d0e; padding:1px 4px; border-radius:2px; border:1px solid #fde047;"><i class="fas fa-file-invoice"></i> Montant HT (Franchise TVA)</span>
                   </div>`;
                 }
               }
@@ -6450,7 +7127,7 @@ return formatDateISO(date);
 
               // Option supprimer la facture
               const btnSupprFacture = peutModifier ? `
-                <button onclick="if(confirm('Supprimer définitivement la facture ' + (f.numero_facture || '') + ' ?')) window.supprimerFacture(${f.id})" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:0.75rem; padding:1px 4px; border-radius:3px; line-height:1; margin-left:4px;" title="Supprimer cette facture" onmouseover="this.style.color='#991b1b'; this.style.background='#fee2e2';" onmouseout="this.style.color='#ef4444'; this.style.background='transparent';">
+                <button onclick="if(confirm('Supprimer définitivement la facture ${escapeJsSingleQuote(f.numero_facture || "")} ?')) window.supprimerFacture(${f.id})" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:0.75rem; padding:1px 4px; border-radius:3px; line-height:1; margin-left:4px;" title="Supprimer cette facture" onmouseover="this.style.color='#991b1b'; this.style.background='#fee2e2';" onmouseout="this.style.color='#ef4444'; this.style.background='transparent';">
                   <i class="fas fa-trash-alt"></i>
                 </button>
               ` : '';
@@ -6459,7 +7136,7 @@ return formatDateISO(date);
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
                   <div style="display:flex; align-items:center;">
                     ${badgeType}
-                    <strong>${escapeHtml(f.numero_facture || "NÂ°")}</strong>
+                    <strong>${escapeHtml(f.numero_facture || "N°")}</strong>
                   </div>
                   <div style="display:flex; align-items:center; gap:2px;">
                     <span style="font-weight:700;">${f.montant_ht || 0} ${escapeHtml(f.devise || "DA")}</span>
@@ -6526,6 +7203,15 @@ return formatDateISO(date);
             };
           });
 
+          // Restaurer la position de défilement pour éviter tout saut lors de la saisie
+          if (cmdWrapper) {
+            cmdWrapper.scrollTop = cmdScrollTopAvant;
+            cmdWrapper.scrollLeft = cmdScrollLeftAvant;
+            requestAnimationFrame(() => {
+              cmdWrapper.scrollTop = cmdScrollTopAvant;
+              cmdWrapper.scrollLeft = cmdScrollLeftAvant;
+            });
+          }
         }
 
         // ==================== ACTIONS ET UTILITAIRES GESTION COMMANDES ====================
@@ -6774,29 +7460,113 @@ return formatDateISO(date);
             date_recup_franchise: estRecup === true ? new Date().toISOString().split("T")[0] : null,
           });
         window.supprimerFacture = (id) => supprimerFacture(id);
-        window.updatePenaliteAppl = (id, val) => {
+        window.updateMaterielPartielFacture = async (id, val) => {
+          const cmd = commandesListe.find((c) => c.id === id);
+          if (!cmd) return;
+          cmd.materiel_partiel_facture = val === "oui" ? "oui" : "non";
+          const details = getFournisseursDetails(cmd);
+          if (details && details.length > 0) {
+            cmd.fournisseurs_details = details.map((d) => ({
+              ...d,
+              partiel_facture: cmd.materiel_partiel_facture,
+            }));
+          }
+          await sauvegarderCommande(cmd);
+          renderTableCommandes();
+        };
+
+        window.updateMaterielPartielFourn = async (id, fournisseurNom, champ, val) => {
+          const cmd = commandesListe.find((c) => c.id === id);
+          if (!cmd) return;
+          let details = getFournisseursDetails(cmd);
+          details = details.map((d) => {
+            if (d.fournisseur_nom !== fournisseurNom) return d;
+            const upd = { ...d };
+            if (champ === "livre_partiel") {
+              upd.livre_partiel = val === true || val === "true";
+              if (!upd.livre_partiel) {
+                upd.pct_livre = 0;
+              } else if (!(parseFloat(upd.pct_livre) > 0)) {
+                upd.pct_livre = 100;
+              }
+            } else if (champ === "pct_livre") {
+              let pct = parseFloat(val);
+              if (isNaN(pct) || pct < 0) pct = 0;
+              if (pct > 100) pct = 100;
+              upd.pct_livre = pct;
+              upd.livre_partiel = pct > 0;
+            }
+            return upd;
+          });
+          cmd.fournisseurs_details = details;
+          await sauvegarderCommande(cmd);
+          renderTableCommandes();
+        };
+
+        window.updatePenaliteAppl = async (id, val) => {
           const cmd = commandesListe.find((c) => c.id === id);
           if (cmd) {
-            cmd.penalite_applicable = val;
-            sauvegarderCommande(cmd);
+            cmd.penalite_applicable = val === true || val === "oui" || val === "true";
+            if (!cmd.penalite_devise) {
+              cmd.penalite_devise = cmd.devise_commande || "DA";
+            }
+            if (!cmd.penalite_applicable) {
+              cmd.penalite_pct = 0;
+              cmd.penalite_montant = 0;
+            }
+            await sauvegarderCommande(cmd);
+            renderTableCommandes();
+            if (typeof window.actualiserToutesAlertes === "function") {
+              window.actualiserToutesAlertes();
+            }
           }
         };
-        window.updatePenalitePct = (id, val) => {
+
+        window.updatePenalitePct = async (id, val) => {
           const cmd = commandesListe.find((c) => c.id === id);
           if (cmd) {
-            cmd.penalite_pct = parseFloat(val) || 0;
-            const retard = calculerRetard(
-              cmd.date_livraison_fournisseur,
-              cmd.delai_fournisseur_reel,
-            );
-            if (retard > 0) {
-              cmd.penalite_montant = calculerPenalite(
-                cmd.montant_commande,
-                cmd.penalite_pct,
-                retard,
-              );
+            let pct = parseFloat(val) || 0;
+            if (pct < 0) pct = 0;
+            cmd.penalite_pct = pct;
+            const mtCmd = parseFloat(cmd.montant_commande) || 0;
+            if (mtCmd > 0) {
+              cmd.penalite_montant = Math.round(((mtCmd * pct) / 100) * 100) / 100;
             }
-            sauvegarderCommande(cmd);
+            await sauvegarderCommande(cmd);
+            renderTableCommandes();
+            if (typeof window.actualiserToutesAlertes === "function") {
+              window.actualiserToutesAlertes();
+            }
+          }
+        };
+
+        window.updatePenaliteMt = async (id, val) => {
+          const cmd = commandesListe.find((c) => c.id === id);
+          if (cmd) {
+            let mt = parseFloat(val) || 0;
+            if (mt < 0) mt = 0;
+            cmd.penalite_montant = mt;
+            const mtCmd = parseFloat(cmd.montant_commande) || 0;
+            if (mtCmd > 0) {
+              cmd.penalite_pct = Math.round((mt / mtCmd) * 10000) / 100;
+            }
+            await sauvegarderCommande(cmd);
+            renderTableCommandes();
+            if (typeof window.actualiserToutesAlertes === "function") {
+              window.actualiserToutesAlertes();
+            }
+          }
+        };
+
+        window.updatePenaliteDev = async (id, val) => {
+          const cmd = commandesListe.find((c) => c.id === id);
+          if (cmd) {
+            cmd.penalite_devise = val;
+            await sauvegarderCommande(cmd);
+            renderTableCommandes();
+            if (typeof window.actualiserToutesAlertes === "function") {
+              window.actualiserToutesAlertes();
+            }
           }
         };
 
@@ -6915,10 +7685,39 @@ return formatDateISO(date);
         };
 
         function exporterCommandesExcel() {
+          const suggestionsExcel = calculerSuggestionsDossiersCommandes();
           const donnees = (commandesFiltrees || []).map((c) => {
             const dosAssoc = (dossiers || []).find(
               (d) => d.id === c.dossier_id || d.ref === c.dossier_ref,
             );
+            const detailsF = getFournisseursDetails(c);
+            const sugg = suggestionsExcel[c.id] || { vente: "", achat: "" };
+
+            const joinFourn = (fn) => {
+              if (!detailsF || detailsF.length === 0) return "";
+              return detailsF
+                .map((f) => {
+                  const v = fn(f);
+                  return v ? `${f.fournisseur_nom || "Fournisseur"}: ${v}` : "";
+                })
+                .filter(Boolean)
+                .join(" | ");
+            };
+
+            const dossierVenteVal = c.dossier_vente || sugg.vente || "";
+            const dossierAchatVal = detailsF.length > 0
+              ? joinFourn((f) => f.dossier_achat || c.dossier_achat || sugg.achat)
+              : (c.dossier_achat || sugg.achat || "");
+
+            const retardFournStr = detailsF.length > 0
+              ? joinFourn((f) => {
+                  const r = calculerRetardDisponibiliteFournisseur(f);
+                  return r.label !== "-" ? r.label : "";
+                })
+              : (() => {
+                  const r = calculerRetardDisponibiliteFournisseur(c);
+                  return r.label !== "-" ? r.label : "0";
+                })();
 
             // Formatage des détails fournisseurs
             let fournStr = "";
@@ -6967,33 +7766,39 @@ return formatDateISO(date);
 
             return {
               "N° Dossier": c.dossier_ref || "",
-              "Dossier Achat": c.dossier_achat || "",
-              "Dossier Vente": c.dossier_vente || "",
+              "Dossier Vente": dossierVenteVal,
+              "Dossier Achat": dossierAchatVal,
               Division: c.division || dosAssoc?.division || "",
               "État Commande": c.etat_commande || "En cours",
               Client: c.client || "",
               "Commande Réf": c.ref_commande || "",
               Montant: `${c.montant_commande || 0} ${c.devise_commande || "€"}`,
               "Commande Fournisseur": fournStr,
-              Marge: `${c.marge_dossier || 0} ${c.marge_devise || "€"}`,
-              Commission: `${c.commission_partenaire || 0} ${c.commission_devise || "€"}`,
-              "Date envoi": c.date_envoi_commande || "",
-              "Date réception accusé": c.date_reception_accuse || "",
-              "Livraison à": c.livraison_a || "",
-              "Délai fournisseur PR": c.date_livraison_fournisseur || "",
-              "Date réception PR": c.date_reception_pr || "",
-              "Date réception Sofraico": c.date_reception_sofraico || "",
-              "Date réception STC Co": c.date_reception_stcco || "",
-              "Délai fournisseur réel": c.delai_fournisseur_reel || "",
-              "Retard fournisseur": retardFourn ? `${retardFourn} j` : "0",
-              "Règlement Fournisseur": c.reglement_fournisseur || "",
-              "Règlement Sofraico": c.reglement_sofraico || "",
+              "Date d'envoi du PO": detailsF.length > 0 ? joinFourn((f) => f.date_envoi_commande) : (c.date_envoi_commande || ""),
+              "Accusé fournisseur": detailsF.length > 0 ? joinFourn((f) => f.date_reception_accuse) : (c.date_reception_accuse || ""),
+              "Délai disponibilité matériel": detailsF.length > 0 ? joinFourn((f) => (f.delai_disponibilite != null && f.delai_disponibilite !== "" ? `${f.delai_disponibilite} j` : "")) : "",
+              "Date de disponibilité PR": detailsF.length > 0 ? joinFourn((f) => calculerDateAjoutJours(f.date_reception_accuse, f.delai_disponibilite) || f.date_disponibilite_pr || "") : "",
+              "Date de disponibilité réel": detailsF.length > 0 ? joinFourn((f) => f.date_disponibilite_reel) : "",
+              "Retard fournisseur": retardFournStr || "0",
+              "Livraison à": detailsF.length > 0 ? joinFourn((f) => (f.livraison_a === "Autre" ? (f.livraison_a_autre || "Autre") : f.livraison_a)) : (c.livraison_a || ""),
+              "Date réception Sofraico": detailsF.length > 0 ? joinFourn((f) => (f.livraison_a === "STCCo" ? "" : `${f.livraison_a === "Autre" && f.livraison_a_autre ? `[${f.livraison_a_autre}] ` : ""}${f.date_reception_sofraico || ""}`.trim())) : (c.date_reception_sofraico || ""),
+              "Date autorisation d'expédition": detailsF.length > 0 ? joinFourn((f) => f.date_autorisation_expedition) : "",
+              "Délai d'expédition PR": detailsF.length > 0 ? joinFourn((f) => (f.delai_fournisseur_propose != null && f.delai_fournisseur_propose !== "" ? `${f.delai_fournisseur_propose} j` : "")) : (c.delai_fournisseur_propose || ""),
+              "Date d'arrivage Alger PR": detailsF.length > 0 ? joinFourn((f) => calculerDateAjoutJours(f.date_autorisation_expedition, f.delai_fournisseur_propose) || f.date_reception_previsionnelle || "") : (c.date_reception_pr || ""),
+              "Arrivage du matériel à Alger": detailsF.length > 0 ? joinFourn((f) => f.date_reception_stcco) : (c.date_reception_stcco || ""),
+              "Retard expédition": detailsF.length > 0 ? joinFourn((f) => { const re = calculerRetardExpedition(f); return re.label !== "-" ? re.label : ""; }) : "",
+              "Date de réception STCCo": detailsF.length > 0 ? joinFourn((f) => f.date_reception_finale) : "",
+              "Délai de dédouanement": detailsF.length > 0 ? joinFourn((f) => { const dd = calculerDelaiDedouanement(f); return dd !== "-" ? dd : ""; }) : "",
+              "Règlement Fournisseur": detailsF.length > 0 ? joinFourn((f) => f.reglement_fournisseur) : (c.reglement_fournisseur || ""),
+              "Règlement Sofraico": detailsF.length > 0 ? joinFourn((f) => f.reglement_sofraico) : (c.reglement_sofraico || ""),
               "Délai client": c.date_livraison_client || "",
               "Délai client réel": c.delai_client_reel || "",
               "Retard client": retardClient ? `${retardClient} j` : "0",
-              "Matériel livré": c.materiel_livre || "non",
+              "Matériel livré": c.materiel_livre === "partiel"
+                ? `Partiel (Facturé: ${(c.materiel_partiel_facture || (detailsF[0] && detailsF[0].partiel_facture) || "non") === "oui" ? "Oui" : "Non"}${detailsF.length > 0 ? " | " + detailsF.map((f) => `${f.fournisseur_nom || "Fournisseur"}: ${f.livre_partiel ? (f.pct_livre || 0) + "%" : "Non livré"}`).join(", ") : ""})`
+                : (c.materiel_livre || "non"),
               Pénalité: c.penalite_applicable
-                ? `${c.penalite_montant || 0} ${c.penalite_devise || "€"} (${c.penalite_pct || 0}%/sem)`
+                ? `Oui - ${c.penalite_montant || 0} ${c.penalite_devise || c.devise_commande || "DA"} (${c.penalite_pct || 0}%)`
                 : "Non",
               "PVRP signé": c.pvrp_signe || "non",
               "Date PVRP": c.date_signature_pvrp || "",
@@ -16131,9 +16936,14 @@ document.getElementById('tableBody').addEventListener('change', function(e) {
 
             toolbar.appendChild(btn);
 
-            // ✅ Appliquer la visibilité selon le rôle
-            if (currentUser && currentUser.role !== "direction") {
-              btn.style.display = "none";
+            // ✅ Appliquer la visibilité selon le rôle (cohérent avec gererAffichageBoutonsParRole)
+            if (typeof gererAffichageBoutonsParRole === "function" && currentUser) {
+              gererAffichageBoutonsParRole();
+            } else if (currentUser) {
+              const rNorm = typeof normaliserRoleUtilisateur === "function"
+                ? normaliserRoleUtilisateur(currentUser.role, currentUser.username)
+                : (currentUser.role || "").toLowerCase();
+              btn.style.display = (rNorm === "direction" || rNorm === "admin" || rNorm === "secretariat") ? "inline-flex" : "none";
             }
 
             console.log("✅ Bouton 'Intégrer ancien dossier' ajouté !");
@@ -16175,6 +16985,8 @@ document.getElementById('tableBody').addEventListener('change', function(e) {
     // ============================================================
     const wrapper = document.querySelector(".table-wrapper");
     const scrollTopAvant = wrapper ? wrapper.scrollTop : 0;
+    const scrollLeftAvant = wrapper ? wrapper.scrollLeft : 0;
+    const windowScrollAvant = window.scrollY;
 
     const dossierAvant = dossiers.find(d => d.id === dossierId);
     const refAvant = dossierAvant ? dossierAvant.ref : null;
@@ -16185,12 +16997,20 @@ document.getElementById('tableBody').addEventListener('change', function(e) {
         // ============================================================
         // 1️⃣ MISE À JOUR DANS SUPABASE
         // ============================================================
-        const { error } = await supabase
+        const { data: updateRes, error } = await supabase
             .from("dossiers")
             .update({ [champ]: valeur })
-            .eq("id", dossierId);
+            .eq("id", dossierId)
+            .select();
 
-        if (error) throw error;
+        if (error) {
+            console.error("❌ Erreur Supabase update:", error);
+            throw error;
+        }
+
+        if (!updateRes || updateRes.length === 0) {
+            console.warn("⚠️ Avertissement RLS: 0 ligne modifiée dans Supabase pour le champ " + champ + ". Vérifiez les politiques SQL pour le rôle " + (currentUser?.role || "inconnu"));
+        }
 
         // ============================================================
         // 2️⃣ MISE À JOUR LOCALE
@@ -16316,10 +17136,89 @@ document.getElementById('tableBody').addEventListener('change', function(e) {
         }
 
         // ============================================================
-        // 6️⃣ 🔄 RAFRAÎCHISSEMENT DES TABLES
+        // 6️⃣ 🔄 RAFRAÎCHISSEMENT INTELLIGENT SANS SAUT DE TABLE
         // ============================================================
-        await applyFilters();
-        await appliquerFiltresCommandes();
+        // Vérifier si un filtre actif dépend du champ modifié
+        const filtreActifSurChamp = (
+            (champ === "ref" && !!(document.getElementById("filterRef")?.value)) ||
+            (champ === "annee" && !!(document.getElementById("filterAnnee")?.value)) ||
+            (champ === "charge_dossier" && !!(document.getElementById("filterCharge")?.value)) ||
+            (champ === "division" && !!(document.getElementById("filterDivision")?.value)) ||
+            (champ === "sous_division" && !!(document.getElementById("filterSousDivision")?.value)) ||
+            (champ === "type_dossier" && !!(document.getElementById("filterTypeDossier")?.value)) ||
+            (champ === "partenaire_nom" && !!(document.getElementById("filterPartenaire")?.value)) ||
+            (champ === "client" && !!(document.getElementById("filterClient")?.value)) ||
+            (champ === "type_consultation" && !!(document.getElementById("filterTypeConsultation")?.value)) ||
+            (champ === "etat" && !!(document.getElementById("filterEtat")?.value)) ||
+            (champ === "type_prestation" && !!(document.getElementById("filterTypePrestation")?.value))
+        );
+
+        // Champs qui modifient d'autres cellules ou le style de la ligne entière
+        const champsReRenderLigne = [
+            "type_dossier",
+            "etat",
+            "consultation_alloti",
+            "division",
+            "caution_applicable",
+            "caution_recuperee",
+            "date_limite_depot",
+            "validation_hierarchie",
+            "sofraico"
+        ];
+        const doitReRenderLigne =
+            champsReRenderLigne.includes(champ) ||
+            (champ === "designation" && dossier && dossier.consultation_alloti);
+
+        if (filtreActifSurChamp) {
+            await applyFilters();
+        } else if (doitReRenderLigne && dossier) {
+            // Mettre à jour UNIQUEMENT la ligne <tr> concernée sur place (sans vider le tbody)
+            const rowTr = document.querySelector(`#tableBody tr[data-id="${dossierId}"]`);
+            if (rowTr) {
+                const rowIdx = allRowsData.findIndex(r => r.dossier && r.dossier.id === dossierId);
+                const rowInfo = rowIdx !== -1 ? allRowsData[rowIdx] : null;
+                const etatClass = getRowEtatClass(dossier.etat);
+                const isParent = !dossier.parent_ref;
+                rowTr.className = `${isParent ? 'parent-row' : 'child-row'} ${etatClass}`;
+                rowTr.innerHTML = '';
+                if (isParent) {
+                    const hasChild = hasChildren(dossier);
+                    const isSplitted = hasChild && dossier.division === 'À définir';
+                    if (rowInfo) {
+                        rowInfo.hasChild = hasChild;
+                        rowInfo.isSplitted = isSplitted;
+                    }
+                    renderLigne(rowTr, dossier, hasChild, isSplitted);
+                } else {
+                    renderLigne(rowTr, dossier, false, false);
+                }
+                if (rowIdx !== -1) {
+                    const newH = rowTr.offsetHeight;
+                    if (newH > 0) rowHeights[rowIdx] = newH;
+                }
+            }
+            updateMiniStats();
+            if (document.getElementById("statsPanel")?.classList.contains("show")) {
+                updateStatsChartsForType(currentStatsType, currentDivision);
+            }
+            if (document.getElementById("financialPanel")?.classList.contains("show")) {
+                updateFinancialCharts(currentFinancialDivision);
+            }
+        } else {
+            // Champ scalaire simple : l'input/select affiche déjà la nouvelle valeur, aucun rebuild DOM nécessaire
+            updateMiniStats();
+            if (document.getElementById("statsPanel")?.classList.contains("show")) {
+                updateStatsChartsForType(currentStatsType, currentDivision);
+            }
+            if (document.getElementById("financialPanel")?.classList.contains("show")) {
+                updateFinancialCharts(currentFinancialDivision);
+            }
+        }
+
+        const champsCommandes = ["etat", "montant_commande", "devise_commande", "ref_commande", "validation_hierarchie", "client"];
+        if (champsCommandes.includes(champ) && typeof appliquerFiltresCommandes === "function") {
+            await appliquerFiltresCommandes();
+        }
 
         // 🔔 Actualisation instantanée de toutes les alertes (disparition immédiate des alertes résolues)
         if (typeof window.actualiserToutesAlertes === "function") {
@@ -16327,37 +17226,30 @@ document.getElementById('tableBody').addEventListener('change', function(e) {
         }
 
         // ============================================================
-        // 7️⃣ 🔒 RESTAURER LA POSITION DE SCROLL
+        // 7️⃣ 🔒 RESTAURER LA POSITION DE SCROLL UNIQUEMENT SI RE-RENDER COMPLET
         // ============================================================
-        requestAnimationFrame(() => {
-            const wrapperApres = document.querySelector(".table-wrapper");
+        if (filtreActifSurChamp || doitReRenderLigne) {
+            isRestoringScroll = true;
+            if (wrapper) {
+                wrapper.scrollTop = scrollTopAvant;
+                wrapper.scrollLeft = scrollLeftAvant;
+                lastRenderedScrollTop = wrapper.scrollTop;
+            }
+            window.scrollTo(0, windowScrollAvant);
 
-            if (wrapperApres) {
-                wrapperApres.scrollTop = scrollTopAvant;
-
-                // Deuxième restauration après recalcul des hauteurs
-                requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                const wrapperApres = document.querySelector(".table-wrapper");
+                if (wrapperApres) {
                     wrapperApres.scrollTop = scrollTopAvant;
-                });
-            }
-
-            // ========================================================
-            // 🔎 RESTAURER LE FOCUS SUR LA LIGNE MODIFIÉE
-            // ========================================================
-            if (refAvant) {
-                const nouvelleLigne = document.querySelector(
-                    `#tableBody tr[data-ref="${CSS.escape(refAvant)}"]`
-                );
-
-                if (nouvelleLigne) {
-                    nouvelleLigne.scrollIntoView({
-                        block: "nearest",
-                        inline: "nearest",
-                        behavior: "instant"
-                    });
+                    wrapperApres.scrollLeft = scrollLeftAvant;
+                    lastRenderedScrollTop = wrapperApres.scrollTop;
                 }
-            }
-        });
+                window.scrollTo(0, windowScrollAvant);
+                requestAnimationFrame(() => {
+                    isRestoringScroll = false;
+                });
+            });
+        }
 
         showSaving("success");
         return true;
@@ -17180,7 +18072,7 @@ if (commande) {
         }
 
         async function ajouterDossierParent() {
-          if (!currentUser || (currentUser.role !== 'direction' && currentUser.role !== 'admin')) { alert('Action refusée : Seule la Direction peut ajouter un dossier.'); return; }
+          if (!currentUser || (currentUser.role !== 'direction' && currentUser.role !== 'admin' && currentUser.role !== 'secretariat')) { alert('Action refusée : Seule la Direction ou le Secrétariat peut ajouter un dossier.'); return; }
           if (!isConnected) {
             showSaving("error", "Non connecté");
             return;
@@ -17335,7 +18227,7 @@ setTimeout(() => {
         }
 
         async function supprimerDossier(id) {
-          if (!currentUser || (currentUser.role !== 'direction' && currentUser.role !== 'admin')) { alert('Action refusée : Seule la Direction peut supprimer un dossier.'); return; }
+          if (!currentUser || (currentUser.role !== 'direction' && currentUser.role !== 'admin' && currentUser.role !== 'secretariat')) { alert('Action refusée : Seule la Direction ou le Secrétariat peut supprimer un dossier.'); return; }
           showSaving("start");
           try {
             const { error } = await supabase.from("dossiers").delete().eq("id", id);
@@ -17368,7 +18260,7 @@ setTimeout(() => {
         }
 
         async function supprimerSelection() {
-          if (!currentUser || (currentUser.role !== 'direction' && currentUser.role !== 'admin')) { alert('Action refusée : Seule la Direction peut supprimer des dossiers.'); return; }
+          if (!currentUser || (currentUser.role !== 'direction' && currentUser.role !== 'admin' && currentUser.role !== 'secretariat')) { alert('Action refusée : Seule la Direction ou le Secrétariat peut supprimer des dossiers.'); return; }
           const checkboxes = document.querySelectorAll(".row-select:checked");
           const ids = Array.from(checkboxes).map((cb) =>
             parseInt(cb.dataset.id),
@@ -17491,6 +18383,8 @@ setTimeout(() => {
 function renderTableHeader() {
   const thead = document.getElementById('tableHeader');
   if (!thead) return;
+  if (thead.dataset.rendered === "true") return;
+  thead.dataset.rendered = "true";
   
   // Les colonnes doivent correspondre à celles utilisées dans renderLigne()
   const cols = [
@@ -17578,7 +18472,7 @@ for (let i = 0; i < allRowsData.length; i++) {
     updateVisibleRows();
 }
 
-function updateVisibleRows() {
+function updateVisibleRows(forceRender = true) {
     const wrapper = document.querySelector('.table-wrapper');
     const tbody = document.getElementById('tableBody');
     if (!wrapper || !tbody) return;
@@ -17586,54 +18480,67 @@ function updateVisibleRows() {
     const totalRows = allRowsData.length;
     if (totalRows === 0) {
         tbody.innerHTML = '';
+        visibleStartIndex = -1;
+        visibleEndIndex = -1;
         return;
     }
 
     const scrollTop = wrapper.scrollTop;
-    const visibleHeight = wrapper.clientHeight;
+    const scrollLeft = wrapper.scrollLeft;
+    const visibleHeight = wrapper.clientHeight || 500;
 
-    // 1. Calculer les hauteurs cumulées pour trouver l'index de début
+    // 1. Calculer les hauteurs cumulées pour trouver l'index de début réel dans le viewport
     let cumul = 0;
-    let startIndex = 0;
+    let rawStartIndex = 0;
     for (let i = 0; i < totalRows; i++) {
         const h = rowHeights[i] || ROW_HEIGHT;
         if (cumul + h > scrollTop) {
-            startIndex = i;
+            rawStartIndex = i;
             break;
         }
         cumul += h;
     }
 
     // 2. Trouver l'index de fin en fonction de la hauteur visible
-    let endIndex = startIndex;
+    let rawEndIndex = rawStartIndex;
     let hauteurVisible = 0;
-    for (let i = startIndex; i < totalRows; i++) {
+    for (let i = rawStartIndex; i < totalRows; i++) {
         const h = rowHeights[i] || ROW_HEIGHT;
         if (hauteurVisible + h > visibleHeight) {
-            endIndex = i;
+            rawEndIndex = i;
             break;
         }
         hauteurVisible += h;
-        endIndex = i;
+        rawEndIndex = i;
     }
 
-    // Ajouter un buffer de 2 lignes de chaque côté
-    startIndex = Math.max(0, startIndex - 2);
-    endIndex = Math.min(totalRows - 1, endIndex + 2);
+    // Ajouter un buffer de 3 lignes de chaque côté pour un scroll fluide
+    const startIndex = Math.max(0, rawStartIndex - 3);
+    const endIndex = Math.min(totalRows - 1, rawEndIndex + 3);
 
-    // Vider le tbody
-    tbody.innerHTML = '';
+    // Ne pas détruire/reconstruire le DOM si la plage visible n'a pas changé (ex: scroll horizontal ou micro-scroll)
+    if (!forceRender && startIndex === visibleStartIndex && endIndex === visibleEndIndex && tbody.children.length > 0) {
+        lastRenderedScrollTop = scrollTop;
+        return;
+    }
 
-    // --- Spacer supérieur (hauteur réelle) ---
+    const fragment = document.createDocumentFragment();
+
+    // --- Spacer supérieur (avec <td> pour que la hauteur soit toujours respectée) ---
     let topHeight = 0;
     for (let i = 0; i < startIndex; i++) {
         topHeight += rowHeights[i] || ROW_HEIGHT;
     }
     const topSpacer = document.createElement('tr');
+    topSpacer.dataset.spacer = 'true';
     topSpacer.style.height = topHeight + 'px';
-    topSpacer.style.display = 'table-row';
     topSpacer.style.visibility = 'hidden';
-    tbody.appendChild(topSpacer);
+    topSpacer.style.pointerEvents = 'none';
+    const topTd = document.createElement('td');
+    topTd.colSpan = 33;
+    topTd.style.cssText = `padding:0;border:0;height:${topHeight}px;line-height:0;font-size:0;background:transparent;`;
+    topSpacer.appendChild(topTd);
+    fragment.appendChild(topSpacer);
 
     // --- Lignes visibles ---
     for (let i = startIndex; i <= endIndex; i++) {
@@ -17648,7 +18555,8 @@ function updateVisibleRows() {
             renderLigne(tr, rowData.dossier, false, false);
         }
         tr.dataset.ref = rowData.dossier.ref;
-        tbody.appendChild(tr);
+        tr.dataset.rowIndex = String(i);
+        fragment.appendChild(tr);
     }
 
     // --- Spacer inférieur (hauteur réelle) ---
@@ -17657,24 +18565,46 @@ function updateVisibleRows() {
         bottomHeight += rowHeights[i] || ROW_HEIGHT;
     }
     const bottomSpacer = document.createElement('tr');
+    bottomSpacer.dataset.spacer = 'true';
     bottomSpacer.style.height = bottomHeight + 'px';
-    bottomSpacer.style.display = 'table-row';
     bottomSpacer.style.visibility = 'hidden';
-    tbody.appendChild(bottomSpacer);
+    bottomSpacer.style.pointerEvents = 'none';
+    const bottomTd = document.createElement('td');
+    bottomTd.colSpan = 33;
+    bottomTd.style.cssText = `padding:0;border:0;height:${bottomHeight}px;line-height:0;font-size:0;background:transparent;`;
+    bottomSpacer.appendChild(bottomTd);
+    fragment.appendChild(bottomSpacer);
 
-    // --- Mise à jour des hauteurs réelles après le rendu ---
+    // Remplacement atomique sans effondrement temporaire à 0px
+    isRestoringScroll = true;
+    tbody.replaceChildren(fragment);
+    visibleStartIndex = startIndex;
+    visibleEndIndex = endIndex;
+    if (wrapper.scrollTop !== scrollTop) wrapper.scrollTop = scrollTop;
+    if (wrapper.scrollLeft !== scrollLeft) wrapper.scrollLeft = scrollLeft;
+    lastRenderedScrollTop = wrapper.scrollTop;
+
+    // --- Mise à jour des hauteurs réelles après le rendu avec compensation anti-saut ---
     requestAnimationFrame(() => {
-        const trs = tbody.querySelectorAll('tr:not([style*="visibility:hidden"])');
-        let idx = startIndex;
+        const trs = tbody.querySelectorAll('tr:not([data-spacer="true"])');
+        let deltaAboveViewport = 0;
         trs.forEach(tr => {
-            if (tr.style.visibility !== 'hidden') {
-                const h = tr.offsetHeight;
-                if (h > 0) {
-                    rowHeights[idx] = h;
+            const idx = parseInt(tr.dataset.rowIndex, 10);
+            if (isNaN(idx)) return;
+            const h = tr.offsetHeight;
+            if (h > 0) {
+                const oldH = rowHeights[idx] || ROW_HEIGHT;
+                if (idx < rawStartIndex && h !== oldH) {
+                    deltaAboveViewport += (h - oldH);
                 }
-                idx++;
+                rowHeights[idx] = h;
             }
         });
+        if (deltaAboveViewport !== 0) {
+            wrapper.scrollTop = Math.max(0, wrapper.scrollTop + deltaAboveViewport);
+            lastRenderedScrollTop = wrapper.scrollTop;
+        }
+        isRestoringScroll = false;
     });
 }
 
@@ -17687,9 +18617,14 @@ function initVirtualScroll() {
 }
 
 function onScrollHandler() {
+    if (isRestoringScroll) return;
+    const wrapper = document.querySelector('.table-wrapper');
+    if (!wrapper) return;
+    // Ignorer le défilement purement horizontal (scrollLeft) pour éviter tout re-render ou perte de focus
+    if (wrapper.scrollTop === lastRenderedScrollTop) return;
     if (scrollTimeout) cancelAnimationFrame(scrollTimeout);
     scrollTimeout = requestAnimationFrame(() => {
-        updateVisibleRows();
+        updateVisibleRows(false);
     });
 }
 
@@ -17819,25 +18754,9 @@ function onScrollHandler() {
         let currentUser = null; // { id, username, role, division }
         // Fonction à appeler après connexion
         function gererBoutonsParRole() {
-          const estDirection = currentUser && currentUser.role === "direction";
-
-          // Boutons réservés à la direction
-          const boutonsDirection = [
-            "btnStats",
-            "btnAjouterParent",
-            "btnSplitter",
-            "btnSupprimer",
-            "btnAncienDossierPerso",
-          ];
-
-          boutonsDirection.forEach((id) => {
-            const btn = document.getElementById(id);
-            if (btn) {
-              btn.style.display = estDirection ? "inline-flex" : "none";
-            }
-          });
-
-          // Désactiver aussi le split dans le modal si nécessaire
+          if (typeof gererAffichageBoutonsParRole === "function") {
+            gererAffichageBoutonsParRole();
+          }
         }
 
         // Appeler cette fonction après chaque connexion
@@ -18227,13 +19146,33 @@ function onScrollHandler() {
               }
             }
 
-            // 1. Badge sur l'icône 💻
+            // 1. Badge sur l'icône 💻 et bouton Header
             const btnPostes = document.getElementById("btnGestionPostes");
             if (btnPostes) {
               if (nbEnAttente > 0) {
                 btnPostes.innerHTML = '<i class="fas fa-desktop"></i><span style="background:#ef4444;color:white;font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:10px;margin-left:4px;vertical-align:top;animation:pulse 1.5s infinite;">' + nbEnAttente + ' en attente</span>';
               } else {
                 btnPostes.innerHTML = '<i class="fas fa-desktop"></i>';
+              }
+            }
+
+            const btnHeader = document.getElementById("btnGestionPostesHeader");
+            const badgeHeader = document.getElementById("badgePostesEnAttente");
+            if (btnHeader) {
+              btnHeader.style.display = "inline-flex";
+              if (nbEnAttente > 0) {
+                btnHeader.style.background = "#d97706";
+                btnHeader.style.boxShadow = "0 0 12px rgba(217,119,6,0.6)";
+                if (badgeHeader) {
+                  badgeHeader.innerText = nbEnAttente + " en attente";
+                  badgeHeader.style.display = "inline-block";
+                }
+              } else {
+                btnHeader.style.background = "#0284c7";
+                btnHeader.style.boxShadow = "0 2px 8px rgba(0,0,0,0.15)";
+                if (badgeHeader) {
+                  badgeHeader.style.display = "none";
+                }
               }
             }
 
@@ -18244,8 +19183,12 @@ function onScrollHandler() {
                 banner = document.createElement("div");
                 banner.id = "banniereAlertePosteDirection";
                 banner.style.cssText = "background:#fef3c7;border-left:4px solid #f59e0b;color:#92400e;padding:12px 18px;margin:12px 16px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 6px rgba(0,0,0,0.06);";
-                const appHeader = document.querySelector(".header") || document.body;
-                appHeader.insertAdjacentElement("afterend", banner);
+                const appHeader = document.querySelector(".header-premium") || document.querySelector(".crm-container");
+                if (appHeader) {
+                  appHeader.insertAdjacentElement("afterend", banner);
+                } else {
+                  document.body.prepend(banner);
+                }
               }
               banner.innerHTML = `
                 <div style="display:flex;align-items:center;gap:12px;">
@@ -18273,7 +19216,7 @@ function onScrollHandler() {
           if (currentUser && (currentUser.role === "direction" || currentUser.role === "admin")) {
             actualiserAlertePostesDirection();
           }
-        }, 10000);
+        }, 3000);
 
         window.toggleLoginPasswordVisibility = function() {
           const input = document.getElementById("loginPassword");
@@ -18461,7 +19404,7 @@ function onScrollHandler() {
             currentUser = {
               id: (profile && profile.id) || authDataResult.user.id,
               username: (profile && profile.username) || username,
-              role: (profile && profile.role) || "division",
+              role: normaliserRoleUtilisateur(profile && profile.role, (profile && profile.username) || userKey, email),
               division: ((profile && (profile.division === "og" || profile.division === "o&g")) || userKey === "og") ? "O&G" : ((profile && profile.division) || "Projet")
             };
 
@@ -18699,12 +19642,12 @@ function onScrollHandler() {
               }
 
               if (profile) {
-                const uNameKey = (profile.username || "").toLowerCase();
+                const uNameKey = (profile.username || (user.email ? user.email.split("@")[0] : "")).toLowerCase();
                 const divNorm = (profile.division || "").toLowerCase();
                 currentUser = {
                   id: profile.id,
-                  username: profile.username,
-                  role: profile.role,
+                  username: profile.username || uNameKey,
+                  role: normaliserRoleUtilisateur(profile.role, profile.username || uNameKey, user.email),
                   division: (divNorm === "og" || divNorm === "o&g" || uNameKey === "og" || uNameKey === "o&g") ? "O&G" : (profile.division || "Projet")
                 };
                 console.log("Session sécurisée active:", currentUser.username, currentUser.role);
@@ -18735,6 +19678,7 @@ function onScrollHandler() {
                 if (btnPostes) {
                   btnPostes.style.display = (currentUser && (currentUser.role === "direction" || currentUser.role === "admin")) ? "inline-flex" : "none";
                 }
+                if (currentUser && (currentUser.role === "direction" || currentUser.role === "admin")) actualiserAlertePostesDirection();
                 hideLoginModal();
 
                 const userInfo = document.getElementById("userInfo");
@@ -18742,9 +19686,15 @@ function onScrollHandler() {
                   userInfo.innerHTML = `
                     <i class="fas fa-user-circle"></i> ${escapeHtml(currentUser.username)} 
                     ${
-                      currentUser.role === "direction"
+                      currentUser.role === "direction" || currentUser.role === "admin"
                         ? '<span style="background:#ffc107;color:#003d75;padding:2px 8px;border-radius:20px;margin-left:5px;">👑 Direction</span>'
-                        : `<span style="background:#28a745;color:white;padding:2px 8px;border-radius:20px;margin-left:5px;">📁 ${escapeHtml(currentUser.division || "")}</span>`
+                        : (currentUser.role === "secretariat"
+                            ? '<span style="background:#0284c7;color:white;padding:2px 8px;border-radius:20px;margin-left:5px;">📝 Secrétariat</span>'
+                            : (currentUser.role === "logistique"
+                                ? '<span style="background:#7c3aed;color:white;padding:2px 8px;border-radius:20px;margin-left:5px;">📦 Logistique</span>'
+                                : `<span style="background:#28a745;color:white;padding:2px 8px;border-radius:20px;margin-left:5px;">📁 ${escapeHtml(currentUser.division || "")}</span>`
+                              )
+                          )
                     }
                     ${(currentUser.role === "direction" || currentUser.role === "admin") ? '<button id="btnGestionPostes" onclick="ouvrirModalGestionPostes()" style="background:transparent;border:none;color:#ffc107;margin-left:8px;cursor:pointer;font-size:1.15rem;" title="Contrôle des Postes informatiques (PC)"><i class="fas fa-desktop"></i></button>' : ''}
                 <button id="btnLogout" onclick="logout()" style="background:transparent;border:none;color:#ffc107;margin-left:10px;cursor:pointer;">
@@ -18781,27 +19731,56 @@ function onScrollHandler() {
           if (botWin) botWin.style.display = "none";
           }
         }
+        function normaliserRoleUtilisateur(rawRole, username, email) {
+          const r = (rawRole || "").toString().trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const u = (username || "").toString().trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const e = (email || "").toString().trim().toLowerCase();
+          if (r === "admin") return "admin";
+          if (r === "direction" || u === "direction" || u === "admin") return "direction";
+          if (r === "secretariat" || u === "secretariat" || e.startsWith("secretariat@")) return "secretariat";
+          if (r === "logistique" || u === "logistique" || e.startsWith("logistique@")) return "logistique";
+          return r || "division";
+        }
+
         // Fonction pour gérer l'affichage des boutons selon le rôle
         function gererAffichageBoutonsParRole() {
-          const estDirection = currentUser && (currentUser.role === "direction" || currentUser.role === "admin");
-          const isDivision = currentUser && currentUser.role === "division" && currentUser.division;
+          const roleNorm = currentUser
+            ? normaliserRoleUtilisateur(currentUser.role, currentUser.username)
+            : "";
+          const estDirection = !!(currentUser && (roleNorm === "direction" || roleNorm === "admin"));
+          const estSecretariat = !!(currentUser && roleNorm === "secretariat");
+          const isDivision = !!(currentUser && roleNorm === "division" && currentUser.division);
           let userDiv = isDivision ? currentUser.division.trim().toLowerCase() : null;
           if (userDiv === "og" || userDiv === "o&g" || userDiv === "oil & gas" || userDiv === "oil and gas" || userDiv === "oilgas") {
             userDiv = "o&g";
           }
 
-          // 1. Boutons d'administration : Secrétariat peut créer un nouveau dossier, le reste est réservé à la Direction
-          const estSecretariat = currentUser && currentUser.role === "secretariat";
-          const btnAjouter = document.getElementById("btnAjouterParent");
-          if (btnAjouter) {
-            btnAjouter.style.display = (estDirection || estSecretariat) ? "inline-flex" : "none";
-          }
-
-          const boutonsAdminStricts = ["btnSplitter", "btnSupprimer", "btnAncienDossierPerso"];
-          boutonsAdminStricts.forEach((id) => {
+          // 1. Boutons d'administration accessibles à la Direction ET au Secrétariat
+          const boutonsDirectionEtSecretariat = [
+            "btnAjouterParent",
+            "btnSplitter",
+            "btnSupprimer",
+            "btnAncienDossierPerso"
+          ];
+          boutonsDirectionEtSecretariat.forEach((id) => {
             const bouton = document.getElementById(id);
             if (bouton) {
-              bouton.style.display = estDirection ? "inline-flex" : "none";
+              bouton.style.display = (estDirection || estSecretariat) ? "inline-flex" : "none";
+            }
+          });
+
+          // Boutons généraux de la barre d'outils : toujours visibles pour tous les utilisateurs connectés
+          const boutonsCommunsToolbar = [
+            "btnExport",
+            "btnAlertes",
+            "btnListeCautionsDossiers",
+            "btnInstall",
+            "btnToggleFilters"
+          ];
+          boutonsCommunsToolbar.forEach((id) => {
+            const bouton = document.getElementById(id);
+            if (bouton) {
+              bouton.style.display = "inline-flex";
             }
           });
 
@@ -18825,16 +19804,16 @@ function onScrollHandler() {
 
           const btnAncien = document.querySelector("#btnAncienDossierPerso");
           if (btnAncien) {
-            btnAncien.style.display = estDirection ? "inline-flex" : "none";
+            btnAncien.style.display = (estDirection || estSecretariat) ? "inline-flex" : "none";
           }
 
           // 2. Gestion des boutons Bilan Statistique (Gestion Dossiers)
-          // Bilan Global STCCo & Bilan Partenaires : visibles uniquement par la Direction
+          // Bilan Global STCCo & Bilan Partenaires : visibles par la Direction et le Secrétariat
           const btnStatsGlobal = document.getElementById("btnStats");
-          if (btnStatsGlobal) btnStatsGlobal.style.display = estDirection ? "inline-flex" : "none";
+          if (btnStatsGlobal) btnStatsGlobal.style.display = (estDirection || estSecretariat) ? "inline-flex" : "none";
 
           const btnStatsPartenaire = document.getElementById("btnStatsPartenaire");
-          if (btnStatsPartenaire) btnStatsPartenaire.style.display = estDirection ? "inline-flex" : "none";
+          if (btnStatsPartenaire) btnStatsPartenaire.style.display = (estDirection || estSecretariat) ? "inline-flex" : "none";
 
           // Boutons de divisions dans Gestion Dossiers
           const divStatsBtns = {

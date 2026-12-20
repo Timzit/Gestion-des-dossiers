@@ -6230,7 +6230,42 @@ return formatDateISO(date);
             }
             tr.appendChild(tdDateDispoReel);
 
-            // ========== COLONNE 14: LIVRAISON A ==========
+            // ========== COLONNE 16: RETARD FOURNISSEUR (entre Date de disponibilité réel et Livraison à) ==========
+            const tdRetardFourn = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdRetardFourn.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const resRetard = calculerRetardDisponibiliteFournisseur(d);
+                const retard = resRetard.label;
+                const isRetard = resRetard.isRetard;
+                const isOk = resRetard.isOk;
+
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${isRetard ? '#dc3545' : isOk ? '#198754' : '#ced4da'};" title="${escapeHtml(resRetard.tooltip || '')}">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas ${isRetard ? 'fa-exclamation-triangle' : isOk ? 'fa-check-circle' : 'fa-clock'}" style="color:${isRetard ? '#dc3545' : isOk ? '#198754' : '#6c757d'};"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <div class="case-retard-badge ${isRetard ? 'case-retard-alerte' : isOk ? 'case-retard-ok' : ''}" title="${escapeHtml(resRetard.tooltip || '')}">
+                            ${isRetard
+                              ? `<i class="fas fa-exclamation-circle"></i> <span>${escapeHtml(retard)}</span>`
+                              : isOk
+                                ? `<i class="fas fa-check-circle"></i> <span>${escapeHtml(retard)}</span>`
+                                : `<span style="color:#adb5bd;">-</span>`}
+                        </div>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdRetardFourn.innerHTML = html;
+            }
+            tr.appendChild(tdRetardFourn);
+
+            // ========== COLONNE 17: LIVRAISON A (STCCo / Sofraico / Autre avec saisie libre) ==========
             const tdLivraisonA = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdLivraisonA.innerHTML =
@@ -6238,19 +6273,29 @@ return formatDateISO(date);
             } else {
               let html = '<div class="fournisseur-cell-container">';
               detailsFournisseurs.forEach((d) => {
+                const livVal = d.livraison_a || "STCCo";
+                const isAutreLiv = livVal === "Autre";
                 html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid #00529c;">
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${isAutreLiv ? '#7c3aed' : '#00529c'}; ${isAutreLiv ? 'height:auto; min-height:56px;' : ''}">
                     <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-map-marker-alt" style="color:#00529c;"></i>
+                        <i class="fas fa-map-marker-alt" style="color:${isAutreLiv ? '#7c3aed' : '#00529c'};"></i>
                         <span>${escapeHtml(d.fournisseur_nom)}</span>
                     </div>
-                    <div class="fournisseur-row-item-content">
+                    <div class="fournisseur-row-item-content" style="flex-direction:column; gap:4px;">
                         <select class="fournisseur-case-blanche" style="width: 100%; font-weight:700;"
                             onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'livraison_a', this.value)"
                             ${!peutModifier ? 'disabled' : ''}>
-                            <option value="STCCo" ${d.livraison_a === "STCCo" ? "selected" : ""}>🏢 STCCo</option>
-                            <option value="Sofraico" ${d.livraison_a === "Sofraico" ? "selected" : ""}>🏭 Sofraico</option>
+                            <option value="STCCo" ${livVal === "STCCo" ? "selected" : ""}>🏢 STCCo (Alger)</option>
+                            <option value="Sofraico" ${livVal === "Sofraico" ? "selected" : ""}>🏭 Sofraico</option>
+                            <option value="Autre" ${isAutreLiv ? "selected" : ""}>✏️ Autre</option>
                         </select>
+                        ${isAutreLiv ? `
+                          <input type="text" class="fournisseur-case-blanche" style="width: 100%; font-size:0.7rem; font-weight:700; color:#5b21b6; background:#f5f3ff; border-color:#c4b5fd;"
+                              placeholder="Nom du lieu / partenaire..."
+                              value="${escapeHtml(d.livraison_a_autre || "")}"
+                              onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'livraison_a_autre', this.value)"
+                              ${!peutModifier ? 'disabled' : ''}>
+                        ` : ""}
                     </div>
                 </div>`;
               });
@@ -6259,7 +6304,58 @@ return formatDateISO(date);
             }
             tr.appendChild(tdLivraisonA);
 
-            // ========== NOUVELLE COLONNE D: DATE AUTORISATION D'EXPEDITION ==========
+            // ========== COLONNE 18: DATE RECEPTION SOFRAICO (juste après Livraison à) ==========
+            const tdSofraico = document.createElement("td");
+            if (detailsFournisseurs.length === 0) {
+              tdSofraico.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const livVal = d.livraison_a || "STCCo";
+                const isBloqueStcco = livVal === "STCCo";
+                const isAutreLiv = livVal === "Autre";
+                const nomAutre = (d.livraison_a_autre || "").trim();
+                const labelDestination = isAutreLiv
+                  ? (nomAutre || "Autre")
+                  : (isBloqueStcco ? "Bloqué (STCCo)" : "Sofraico");
+                const borderCol = isBloqueStcco ? "#cbd5e1" : (isAutreLiv ? "#7c3aed" : "#00529c");
+                const iconClass = isBloqueStcco ? "fa-lock" : "fa-warehouse";
+                const iconColor = isBloqueStcco ? "#94a3b8" : (isAutreLiv ? "#7c3aed" : "#00529c");
+                const inputDisabled = (!peutModifier || isBloqueStcco) ? "disabled" : "";
+                const inputStyle = isBloqueStcco
+                  ? "width: 100%; background:#f1f5f9; color:#94a3b8; cursor:not-allowed; border-color:#e2e8f0;"
+                  : (isAutreLiv
+                      ? "width: 100%; background:#faf5ff; border-color:#c4b5fd; color:#4c1d95; font-weight:600;"
+                      : "width: 100%;");
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${borderCol}; ${isBloqueStcco ? 'opacity:0.75; background:#f8fafc;' : ''}">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)} — ${escapeHtml(labelDestination)}" style="justify-content:space-between; width:100%;">
+                        <span style="display:inline-flex; align-items:center; gap:4px; overflow:hidden; text-overflow:ellipsis;">
+                          <i class="fas ${iconClass}" style="color:${iconColor};"></i>
+                          <span style="${isAutreLiv ? 'color:#5b21b6; font-weight:800;' : ''}">${isAutreLiv ? escapeHtml(labelDestination) : escapeHtml(d.fournisseur_nom)}</span>
+                        </span>
+                        ${isAutreLiv
+                          ? `<span style="font-size:0.58rem; color:#64748b; font-weight:600; flex-shrink:0;">(${escapeHtml(d.fournisseur_nom)})</span>`
+                          : (!isBloqueStcco
+                              ? `<span style="font-size:0.58rem; background:#e0f2fe; color:#0369a1; padding:0 4px; border-radius:4px; font-weight:700; flex-shrink:0;">Sofraico</span>`
+                              : `<span style="font-size:0.58rem; color:#94a3b8; font-weight:600; flex-shrink:0;">Verrouillé</span>`)}
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <input type="date" class="fournisseur-case-blanche" style="${inputStyle}"
+                            title="${isBloqueStcco ? 'Case bloquée car Livraison à = STCCo (Alger)' : `Date réception ${escapeHtml(labelDestination)}`}"
+                            value="${d.date_reception_sofraico || ""}"
+                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_sofraico', this.value)"
+                            ${inputDisabled}>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdSofraico.innerHTML = html;
+            }
+            tr.appendChild(tdSofraico);
+
+            // ========== COLONNE 19: DATE AUTORISATION D'EXPEDITION ==========
             const tdDateAutorisationExp = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdDateAutorisationExp.innerHTML =
@@ -6286,7 +6382,7 @@ return formatDateISO(date);
             }
             tr.appendChild(tdDateAutorisationExp);
 
-            // ========== COLONNE 15: DELAI D'EXPEDITION PR (anciennement Délai fournisseur PR) ==========
+            // ========== COLONNE 20: DELAI D'EXPEDITION PR ==========
             const tdDelaiPropose = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdDelaiPropose.innerHTML =
@@ -6314,7 +6410,7 @@ return formatDateISO(date);
             }
             tr.appendChild(tdDelaiPropose);
 
-            // ========== COLONNE 16: DATE RECEPTION PR (auto = Date autorisation d'expédition + Délai d'expédition PR) ==========
+            // ========== COLONNE 21: DATE D'ARRIVAGE ALGER PR (auto = Date autorisation d'expédition + Délai d'expédition PR) ==========
             const tdPrevisionnelle = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdPrevisionnelle.innerHTML =
@@ -6348,34 +6444,7 @@ return formatDateISO(date);
             }
             tr.appendChild(tdPrevisionnelle);
 
-            // ========== COLONNE 17: DATE RECEPTION SOFRAICO ==========
-            const tdSofraico = document.createElement("td");
-            if (detailsFournisseurs.length === 0) {
-              tdSofraico.innerHTML =
-                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
-            } else {
-              let html = '<div class="fournisseur-cell-container">';
-              detailsFournisseurs.forEach((d) => {
-                html += `
-                <div class="fournisseur-row-item" style="border-left: 3px solid #00529c;">
-                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
-                        <i class="fas fa-warehouse" style="color:#00529c;"></i>
-                        <span>${escapeHtml(d.fournisseur_nom)}</span>
-                    </div>
-                    <div class="fournisseur-row-item-content">
-                        <input type="date" class="fournisseur-case-blanche" style="width: 100%;"
-                            value="${d.date_reception_sofraico || ""}"
-                            onchange="window.updateFournisseurField(${cmd.id}, '${escapeJsSingleQuote(d.fournisseur_nom)}', 'date_reception_sofraico', this.value)"
-                            ${!peutModifier ? 'disabled' : ''}>
-                    </div>
-                </div>`;
-              });
-              html += "</div>";
-              tdSofraico.innerHTML = html;
-            }
-            tr.appendChild(tdSofraico);
-
-            // ========== COLONNE 18: DATE RECEPTION STC CO ==========
+            // ========== COLONNE 22: ARRIVAGE DU MATERIEL A ALGER ==========
             const tdSTCCo = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdSTCCo.innerHTML =
@@ -6402,7 +6471,44 @@ return formatDateISO(date);
             }
             tr.appendChild(tdSTCCo);
 
-            // ========== COLONNE 25 (NOUVELLE): DATE DE RECEPTION FINALE ==========
+            // ========== COLONNE 23: RETARD EXPEDITION (diff Arrivage du matériel à Alger vs Date d'arrivage Alger PR) ==========
+            const tdRetardExpedition = document.createElement("td");
+            let aRetardExpedition = false;
+            if (detailsFournisseurs.length === 0) {
+              tdRetardExpedition.innerHTML =
+                '<div class="fournisseur-cell-container"><div class="fournisseur-row-item" style="height:56px; justify-content:center; align-items:center; background:#fdfdfe; border-style:dashed;"><span style="color:#adb5bd; font-size:0.72rem;">-</span></div></div>';
+            } else {
+              let html = '<div class="fournisseur-cell-container">';
+              detailsFournisseurs.forEach((d) => {
+                const resExp = calculerRetardExpedition(d);
+                if (resExp.isRetard) aRetardExpedition = true;
+                html += `
+                <div class="fournisseur-row-item" style="border-left: 3px solid ${resExp.isRetard ? '#dc3545' : resExp.isOk ? '#198754' : '#ced4da'}; ${resExp.isRetard ? 'background:#fff5f5; border-color:#fca5a5;' : ''}" title="${escapeHtml(resExp.tooltip || '')}">
+                    <div class="fournisseur-row-item-label" title="${escapeHtml(d.fournisseur_nom)}">
+                        <i class="fas ${resExp.isRetard ? 'fa-exclamation-triangle' : resExp.isOk ? 'fa-check-circle' : 'fa-shipping-fast'}" style="color:${resExp.isRetard ? '#dc3545' : resExp.isOk ? '#198754' : '#6c757d'};"></i>
+                        <span>${escapeHtml(d.fournisseur_nom)}</span>
+                    </div>
+                    <div class="fournisseur-row-item-content">
+                        <div class="case-retard-badge ${resExp.isRetard ? 'case-retard-alerte' : resExp.isOk ? 'case-retard-ok' : ''}" title="${escapeHtml(resExp.tooltip || '')}">
+                            ${resExp.isRetard
+                              ? `<i class="fas fa-exclamation-circle"></i> <span>${escapeHtml(resExp.label)}</span>`
+                              : resExp.isOk
+                                ? `<i class="fas fa-check-circle"></i> <span>${escapeHtml(resExp.label)}</span>`
+                                : `<span style="color:#adb5bd;">-</span>`}
+                        </div>
+                    </div>
+                </div>`;
+              });
+              html += "</div>";
+              tdRetardExpedition.innerHTML = html;
+            }
+            if (aRetardExpedition) {
+              tdRetardExpedition.style.backgroundColor = "#fee2e2";
+              tdRetardExpedition.style.border = "2px solid #dc2626";
+            }
+            tr.appendChild(tdRetardExpedition);
+
+            // ========== COLONNE 24: DATE DE RECEPTION STCCO ==========
             const tdReceptionFinale = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdReceptionFinale.innerHTML =
@@ -6429,7 +6535,7 @@ return formatDateISO(date);
             }
             tr.appendChild(tdReceptionFinale);
 
-            // ========== COLONNE 26 (NOUVELLE): DELAI DE DEDOUANEMENT (diff Date réception STC Co -> Date réception finale) ==========
+            // ========== COLONNE 25: DELAI DE DEDOUANEMENT (diff Arrivage Alger -> Date réception STCCo) ==========
             const tdDelaiDedouanement = document.createElement("td");
             if (detailsFournisseurs.length === 0) {
               tdDelaiDedouanement.innerHTML =

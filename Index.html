@@ -3585,10 +3585,7 @@ function calculerDatePVRD(datePVRP, garantieMois) {
 
         function isDossierPartenaire(d) {
           if (!d) return false;
-          if (d.type_dossier === "Partenaire") return true;
-          if (d.type_consultation === "Demande partenaire") return true;
-          if (d.partenaire_nom && String(d.partenaire_nom).trim() !== "") return true;
-          return false;
+          return d.type_dossier === "Partenaire";
         }
         window.isDossierPartenaire = isDossierPartenaire;
 
@@ -4056,10 +4053,10 @@ async function detecterEtCreerCommande(dossier) {
     let montantCommande = dossier.montant_commande;
     let deviseCommande = dossier.devise_commande || "€";
 
+    const lotsDossier = typeof getLotsByDossier === "function" ? getLotsByDossier(dossier.id) : [];
     const isAlloti =
         dossier.consultation_alloti &&
-        dossier.designation &&
-        dossier.designation.includes("|");
+        (lotsDossier.length > 0 || (dossier.designation && dossier.designation.includes("|")));
 
     if (
         isAlloti &&
@@ -4068,11 +4065,10 @@ async function detecterEtCreerCommande(dossier) {
             !montantCommande ||
             montantCommande <= 0)
     ) {
-        const lots = getLotsByDossier(dossier.id);
-        if (lots.length > 0) {
+        if (lotsDossier.length > 0) {
             let total = 0;
             let refs = [];
-            lots.forEach((lot) => {
+            lotsDossier.forEach((lot) => {
                 total += parseFloat(lot.montant_commande || 0);
                 if (lot.ref_commande && lot.ref_commande.trim() !== "") {
                     refs.push(lot.ref_commande);
@@ -4080,7 +4076,7 @@ async function detecterEtCreerCommande(dossier) {
             });
             montantCommande = total;
             refCommande = refs.length > 0 ? refs.join(" / ") : `Lots-${dossier.ref}`;
-            deviseCommande = lots[0].devise_commande || "€";
+            deviseCommande = lotsDossier[0].devise_commande || "€";
         }
     }
 
@@ -4088,7 +4084,7 @@ async function detecterEtCreerCommande(dossier) {
     // ✅ CONDITIONS DE CRÉATION
     // ============================================================
     const conditionsCrees =
-        dossier.etat === "commande" &&
+        (dossier.etat === "commande" || dossier.etat === "clôturé") &&
         dossier.validation_hierarchie === true &&
         refCommande &&
         refCommande.trim() !== "" &&
@@ -4259,11 +4255,35 @@ async function detecterEtCreerCommande(dossier) {
             console.log("✅ Aucune commande manquante");
           }
         }
+        // Pagination automatique Supabase : charge 100% des lignes même au-delà de la limite par défaut de 1 000 lignes
+        async function chargerToutesLesLignesSupabase(tableName, selectClause = "*") {
+          const PAGE_SIZE = 1000;
+          let allRows = [];
+          let from = 0;
+          while (true) {
+            const { data, error } = await supabase
+              .from(tableName)
+              .select(selectClause)
+              .order("id", { ascending: true })
+              .range(from, from + PAGE_SIZE - 1);
+            if (error) {
+              if (from === 0) {
+                const retry = await supabase.from(tableName).select(selectClause).range(0, PAGE_SIZE - 1);
+                return { data: retry.data || [], error: retry.error || null };
+              }
+              return { data: allRows, error };
+            }
+            if (!data || data.length === 0) break;
+            allRows = allRows.concat(data);
+            if (data.length < PAGE_SIZE) break;
+            from += PAGE_SIZE;
+          }
+          return { data: allRows, error: null };
+        }
+
         async function chargerCommandes() {
           try {
-            const { data, error } = await supabase
-              .from("commandes")
-              .select("*");
+            const { data, error } = await chargerToutesLesLignesSupabase("commandes", "*");
             if (error) throw error;
             const commandesBrutes = data || [];
             // 🔒 CLOISONNEMENT STRICT DES COMMANDES & FACTURES PAR DIVISION
@@ -4274,9 +4294,7 @@ async function detecterEtCreerCommande(dossier) {
               ? null
               : new Set(commandesListe.map((c) => c.id));
 
-            const { data: factures, error: factError } = await supabase
-              .from("commandes_factures")
-              .select("*");
+            const { data: factures, error: factError } = await chargerToutesLesLignesSupabase("commandes_factures", "*");
             if (!factError) {
               const facturesBrutes = factures || [];
               facturesListe = estUtilisateurVueGlobale()
@@ -17244,16 +17262,12 @@ function scrollToYear(annee) {
               commandeFournRes,
               lotsRes,
             ] = await Promise.all([
-              supabase.from("dossiers").select("*"),
-              supabase.from("fournisseurs").select("*"),
-              supabase.from("revisions_proforma").select("*"),
-              supabase
-                .from("dossier_fournisseurs")
-                .select("*, fournisseurs(nom)"),
-              supabase
-                .from("commande_fournisseurs")
-                .select("*, fournisseurs(nom)"),
-              supabase.from("lots").select("*"),
+              chargerToutesLesLignesSupabase("dossiers", "*"),
+              chargerToutesLesLignesSupabase("fournisseurs", "*"),
+              chargerToutesLesLignesSupabase("revisions_proforma", "*"),
+              chargerToutesLesLignesSupabase("dossier_fournisseurs", "*, fournisseurs(nom)"),
+              chargerToutesLesLignesSupabase("commande_fournisseurs", "*, fournisseurs(nom)"),
+              chargerToutesLesLignesSupabase("lots", "*"),
             ]);
             if (dossiersRes.error) {
               console.warn("Avertissement chargement dossiers (RLS ou réseau):", dossiersRes.error);
@@ -20415,81 +20429,8 @@ function onScrollHandler() {
         let monEmpreintePC = null;
         let monPosteStatut = "en_attente";
 
-        // Secret cryptographique unique par PC/navigateur (empêche toute collision entre 2 PC identiques du même modèle)
-        const STCCO_DEVICE_SECRET_KEY = "stcco_device_secret_v4";
-        function _lireSecretPosteIDB() {
-          return new Promise((resolve) => {
-            try {
-              if (!window.indexedDB) return resolve(null);
-              const req = indexedDB.open("stcco_device_vault", 1);
-              req.onupgradeneeded = (e) => {
-                const db = e.target.result;
-                if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
-              };
-              req.onsuccess = (e) => {
-                try {
-                  const db = e.target.result;
-                  const tx = db.transaction("kv", "readonly");
-                  const getReq = tx.objectStore("kv").get(STCCO_DEVICE_SECRET_KEY);
-                  getReq.onsuccess = () => resolve(getReq.result || null);
-                  getReq.onerror = () => resolve(null);
-                } catch (err) { resolve(null); }
-              };
-              req.onerror = () => resolve(null);
-            } catch (e) { resolve(null); }
-          });
-        }
-        function _ecrireSecretPosteIDB(val) {
-          return new Promise((resolve) => {
-            try {
-              if (!window.indexedDB || !val) return resolve();
-              const req = indexedDB.open("stcco_device_vault", 1);
-              req.onupgradeneeded = (e) => {
-                const db = e.target.result;
-                if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
-              };
-              req.onsuccess = (e) => {
-                try {
-                  const db = e.target.result;
-                  const tx = db.transaction("kv", "readwrite");
-                  tx.objectStore("kv").put(val, STCCO_DEVICE_SECRET_KEY);
-                  tx.oncomplete = () => resolve();
-                  tx.onerror = () => resolve();
-                } catch (err) { resolve(); }
-              };
-              req.onerror = () => resolve();
-            } catch (e) { resolve(); }
-          });
-        }
-        async function obtenirOuCreerSecretPoste() {
-          let secret = null;
-          try { secret = localStorage.getItem(STCCO_DEVICE_SECRET_KEY); } catch (e) {}
-          if (!secret) {
-            secret = await _lireSecretPosteIDB();
-            if (secret) {
-              try { localStorage.setItem(STCCO_DEVICE_SECRET_KEY, secret); } catch (e) {}
-            }
-          }
-          if (!secret) {
-            if (window.crypto && typeof window.crypto.randomUUID === "function") {
-              secret = window.crypto.randomUUID();
-            } else {
-              const arr = new Uint8Array(16);
-              if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
-              else for (let i = 0; i < 16; i++) arr[i] = Math.floor(Math.random() * 256);
-              secret = Array.from(arr).map(b => b.toString(16).padStart(2, "0")).join("");
-            }
-            try { localStorage.setItem(STCCO_DEVICE_SECRET_KEY, secret); } catch (e) {}
-            await _ecrireSecretPosteIDB(secret);
-          } else {
-            _ecrireSecretPosteIDB(secret).catch(() => {});
-          }
-          return secret;
-        }
-
         async function genererEmpreintePC() {
           if (monEmpreintePC) return monEmpreintePC;
-          const secretPoste = await obtenirOuCreerSecretPoste();
           try {
             // 1. Extraction matérielle de la puce graphique (GPU)
             let gpuVendor = "";
@@ -20506,6 +20447,7 @@ function onScrollHandler() {
               }
             } catch (e) {}
 
+            // Normalisation pour parfaite identité matérielle entre Chrome, Edge, Firefox, Brave sur la même machine
             const cleanGpu = (gpuVendor + " " + gpuRenderer)
               .replace(/\bANGLE\b/gi, "")
               .replace(/Google Inc\./gi, "")
@@ -20529,19 +20471,16 @@ function onScrollHandler() {
             const h = screen.height || 0;
             const screenRes = (w > h ? w + "x" + h : h + "x" + w);
 
-            // 3. Empreinte V4 UNIQUE par poste (Secret cryptographique du poste + Matériel CPU/GPU/RAM/Écran)
-            // Zéro collision possible même entre deux PC du même modèle en entreprise !
+            // 3. Signature Matérielle Pure (CPU + GPU + Écran + Fuseau + Architecture)
+            // 100% stable : identique sur Chrome, Edge, Navigation Privée et même après avoir vidé le cache !
             const raw = [
-              "STCCO-HARDWARE-V4",
-              secretPoste,
+              "STCCO-HARDWARE-V3",
               navigator.platform || "Win",
-              navigator.hardwareConcurrency || 4,
-              navigator.deviceMemory || 0,
-              screenRes,
-              Math.round((window.devicePixelRatio || 1) * 100),
-              screen.colorDepth || 24,
-              Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-              cleanGpu
+              navigator.hardwareConcurrency || 4, // Nombre de cœurs physiques CPU
+              screenRes,                          // Résolution écran physique
+              screen.colorDepth || 24,            // Profondeur couleurs
+              Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", // Fuseau horaire OS
+              cleanGpu                            // Puce graphique physique (Nvidia / Intel / AMD)
             ].join("|||");
 
             const encoder = new TextEncoder();
@@ -20550,22 +20489,16 @@ function onScrollHandler() {
             const hashArray = Array.from(new Uint8Array(hashBuffer));
             const hashHex = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
 
-            monEmpreintePC = "STCCO-V4-" + hashHex.substring(0, 4).toUpperCase() + "-" + hashHex.substring(4, 8).toUpperCase() + "-" + hashHex.substring(8, 12).toUpperCase();
+            monEmpreintePC = "STCCO-PC-" + hashHex.substring(0, 4).toUpperCase() + "-" + hashHex.substring(4, 8).toUpperCase();
+            console.log("Empreinte matérielle pure du PC (Cross-Browser):", monEmpreintePC);
             return monEmpreintePC;
           } catch(err) {
             console.warn("Erreur calcul empreinte matérielle, fallback:", err);
-            const fallbackRaw = "V4|" + secretPoste + "|" + (navigator.platform || "") + "|" + (navigator.hardwareConcurrency || 4);
-            let h1 = 0x811c9dc5;
-            for (let i = 0; i < fallbackRaw.length; i++) {
-              h1 ^= fallbackRaw.charCodeAt(i);
-              h1 = Math.imul(h1, 0x01000193);
-            }
-            const suffix = (h1 >>> 0).toString(16).padStart(8, "0").toUpperCase();
-            monEmpreintePC = "STCCO-V4-" + suffix.substring(0, 4) + "-" + suffix.substring(4, 8) + "-" + secretPoste.replace(/[^a-zA-Z0-9]/g, "").substring(0, 4).toUpperCase();
+            const fallbackRaw = (navigator.platform || "") + (navigator.hardwareConcurrency || 4) + (screen.width || 0);
+            monEmpreintePC = "STCCO-PC-" + Math.abs(fallbackRaw.split("").reduce((a,b)=>{a=((a<<5)-a)+b.charCodeAt(0);return a&a},0)).toString(16).substring(0,8).toUpperCase();
             return monEmpreintePC;
           }
         }
-
         // Interrogation silencieuse de la signature matérielle physique
         let _tokenAgentLocalCache = null;
         async function interrogerSignaturePoste() {

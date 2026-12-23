@@ -1,8 +1,16 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https:; connect-src 'self' https://tgossdjwafoqvtijibdv.supabase.co wss://tgossdjwafoqvtijibdv.supabase.co https://*.supabase.co; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:;" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#00529c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="STCCo CRM" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https:; connect-src 'self' https://tgossdjwafoqvtijibdv.supabase.co wss://tgossdjwafoqvtijibdv.supabase.co https://*.supabase.co; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; manifest-src 'self'; worker-src 'self';" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0" />
@@ -1967,6 +1975,68 @@
       #facturesModal {
           z-index: 20120 !important;
       }
+
+      /* =====================================================================
+         MODE EN-TÊTE COMPACT TABLETTE (Optionnel — zéro impact sur PC par défaut)
+         ===================================================================== */
+      .tabs-utility-group {
+          margin-left: auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding-bottom: 6px;
+          flex-wrap: wrap;
+      }
+      .btn-tab-utility {
+          border: 1px solid #cbd5e1;
+          background: #ffffff;
+          color: #003d75;
+          padding: 5px 12px;
+          border-radius: 999px;
+          font-size: 0.74rem;
+          font-weight: 700;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          transition: all 0.16s ease;
+      }
+      .btn-tab-utility:hover {
+          background: #eff6ff;
+          border-color: #00529c;
+      }
+      .btn-tab-install-app {
+          background: linear-gradient(135deg, #00529c, #0284c7);
+          color: #ffffff;
+          border-color: transparent;
+          box-shadow: 0 2px 8px rgba(0, 82, 156, 0.25);
+      }
+      .btn-tab-install-app:hover {
+          background: linear-gradient(135deg, #003d75, #0369a1);
+          color: #ffffff;
+      }
+      body.stcco-compact-header {
+          padding: 4px !important;
+      }
+      body.stcco-compact-header .crm-container {
+          border-radius: 10px !important;
+      }
+      body.stcco-compact-header .header-premium {
+          display: none !important;
+      }
+      body.stcco-compact-header .tabs-container {
+          top: 0 !important;
+          padding: 6px 12px 0 12px !important;
+      }
+      body.stcco-compact-header .toolbar-premium {
+          top: 44px !important;
+          padding: 7px 12px !important;
+          gap: 6px !important;
+      }
+      body.stcco-compact-header .table-wrapper:not(.is-fullscreen) {
+          max-height: 76vh !important;
+          margin: 0 8px 10px 8px !important;
+      }
     </style>
   </head>
   <body>
@@ -2238,6 +2308,14 @@
         <button class="tab-btn" data-tab="commandes">
           <i class="fas fa-shopping-cart"></i> Gestion Commande
         </button>
+        <div class="tabs-utility-group">
+          <button type="button" class="btn-tab-utility btn-tab-install-app" id="btnPwaInstallTop" onclick="window.installerApplicationTablette()" title="Installer la plateforme STCCo sur l'écran d'accueil de votre tablette (sans barre Chrome)">
+            <i class="fas fa-mobile-alt"></i> Installer l'App Tablette
+          </button>
+          <button type="button" class="btn-tab-utility" id="btnToggleCompactHeader" onclick="window.toggleCompactHeader()" title="Masquer ou afficher le bandeau bleu supérieur pour gagner de la place sur tablette">
+            <i class="fas fa-compress-alt"></i> Réduire l'en-tête
+          </button>
+        </div>
       </div>
 
       <div class="tab-content active" id="tab-dossiers">
@@ -30566,8 +30644,117 @@ exit`;
         document.getElementById("btnSupprimer").onclick = supprimerSelection;
         document.getElementById("btnExport").onclick = exporterExcel;
         document.getElementById("btnSplitter").onclick = splitDossier;
+        // ============================================================
+        // 📱 PWA TABLETTE (ANDROID / IPAD) + MODE EN-TÊTE COMPACT
+        // ============================================================
+        window._stccoDeferredInstallPrompt = null;
+
+        function _estEnModeAppInstallee() {
+          return (
+            window.matchMedia("(display-mode: standalone)").matches ||
+            window.matchMedia("(display-mode: fullscreen)").matches ||
+            window.navigator.standalone === true
+          );
+        }
+
+        function _estAppareilIOS() {
+          const ua = navigator.userAgent || "";
+          return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        }
+
+        function _majBoutonInstallApp() {
+          const btnTop = document.getElementById("btnPwaInstallTop");
+          if (!btnTop) return;
+          btnTop.style.display = _estEnModeAppInstallee() ? "none" : "inline-flex";
+        }
+
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          window._stccoDeferredInstallPrompt = e;
+          _majBoutonInstallApp();
+        });
+
+        window.addEventListener("appinstalled", function () {
+          window._stccoDeferredInstallPrompt = null;
+          _majBoutonInstallApp();
+        });
+
+        window.installerApplicationTablette = async function () {
+          if (window._stccoDeferredInstallPrompt) {
+            try {
+              window._stccoDeferredInstallPrompt.prompt();
+              const res = await window._stccoDeferredInstallPrompt.userChoice;
+              if (res && res.outcome === "accepted") {
+                window._stccoDeferredInstallPrompt = null;
+                _majBoutonInstallApp();
+              }
+              return;
+            } catch (err) {
+              console.warn("Erreur prompt PWA:", err);
+            }
+          }
+          if (_estAppareilIOS()) {
+            alert(
+              "📱 Installation sur iPad (Safari) :\n\n" +
+              "1. Appuyez sur l'icône Partager (carré avec une flèche vers le haut) en haut de Safari.\n" +
+              "2. Sélectionnez « Sur l'écran d'accueil ».\n" +
+              "3. Appuyez sur « Ajouter ».\n\n" +
+              "L'application STCCo s'ouvrira ensuite en plein écran sans la barre Safari !"
+            );
+            return;
+          }
+          if (/Android/i.test(navigator.userAgent || "")) {
+            alert(
+              "📱 Installation sur Tablette Android (Chrome) :\n\n" +
+              "1. Appuyez sur le menu ⋮ en haut à droite de Chrome.\n" +
+              "2. Choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n" +
+              "3. Confirmez en appuyant sur « Installer ».\n\n" +
+              "L'application STCCo s'ouvrira ensuite en plein écran sans la barre d'adresse Chrome !"
+            );
+            return;
+          }
+          alert(
+            "📱 Installer l'application STCCo CRM (sans barre d'adresse Chrome) :\n\n" +
+            "• Sur Tablette Android / Chrome : appuyez sur le menu ⋮ en haut à droite → « Installer l'application » (ou « Ajouter à l'écran d'accueil »).\n" +
+            "• Sur iPad / Safari : appuyez sur Partager (↑) → « Sur l'écran d'accueil ».\n" +
+            "• Sur PC Chrome / Edge : cliquez sur l'icône d'installation dans la barre d'adresse (ou menu ⋮ → Installer STCCo CRM)."
+          );
+        };
+
+        window.toggleCompactHeader = function (forceState = null) {
+          const next = forceState !== null ? !!forceState : !document.body.classList.contains("stcco-compact-header");
+          document.body.classList.toggle("stcco-compact-header", next);
+          try { localStorage.setItem("stcco_compact_header", next ? "1" : "0"); } catch (_) {}
+          const btn = document.getElementById("btnToggleCompactHeader");
+          if (btn) {
+            btn.innerHTML = next
+              ? '<i class="fas fa-expand-alt"></i> Afficher l\'en-tête'
+              : '<i class="fas fa-compress-alt"></i> Réduire l\'en-tête';
+          }
+          if (typeof updateVisibleRows === "function") {
+            requestAnimationFrame(() => updateVisibleRows(true));
+          }
+        };
+
+        // Restaurer la préférence locale de mode compact (par appareil uniquement)
+        try {
+          if (localStorage.getItem("stcco_compact_header") === "1") {
+            window.toggleCompactHeader(true);
+          }
+        } catch (_) {}
+
+        // Enregistrement sécurisé du Service Worker PWA (HTTPS / localhost uniquement)
+        if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+          window.addEventListener("load", function () {
+            navigator.serviceWorker.register("./sw.js").catch(function (err) {
+              console.warn("SW PWA non enregistré:", err);
+            });
+          });
+        }
+        _majBoutonInstallApp();
+
         document.getElementById("btnInstall").onclick =
-          installerRaccourciBureau;
+          window.installerApplicationTablette;
 
         function initLoginEvents() {
           const btnLogin = document.getElementById("btnLogin");

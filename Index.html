@@ -1940,6 +1940,33 @@
       #financialPanel.fin-fs-mode .fin-fs-chart-card.fin-fs-page-active > div[style*="height:300px"] {
           height: 430px !important;
       }
+
+      /* =====================================================================
+         HIÉRARCHIE Z-INDEX : TOUTES LES MODALES AU-DESSUS DU MODE PLEIN ÉCRAN
+         (Plein écran tableaux/bilans = 10040..10060, Modales = 20050, Sous-modales = 20120)
+         ===================================================================== */
+      .modal-split,
+      .stcco-modal-overlay,
+      #ficheDossierModal,
+      #ficheCommandeModal,
+      #splitModal,
+      #alerteModal,
+      #alerteCmdModal,
+      #facturesListeModal,
+      #cautionsCmdListeModal,
+      #cautionsDossiersListeModal,
+      #cashOutflowsModal,
+      #modalFactureAncienDossier,
+      #modalCautionAncienDossier {
+          z-index: 20050 !important;
+      }
+      #fournisseurModal,
+      #fournisseurEditModal,
+      #commandeFournModal,
+      #commandeFournEditModal,
+      #facturesModal {
+          z-index: 20120 !important;
+      }
     </style>
   </head>
   <body>

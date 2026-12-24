@@ -16000,6 +16000,1316 @@ function comparerNumeroFacture(numA, numB, anneeA = "", anneeB = "") {
 }
 window.comparerNumeroFacture = comparerNumeroFacture;
 
+// ============================================================
+// 🧩 HELPERS PARTAGÉS : LIEN FACTURE PRINCIPALE ↔ RG, GARANTIE & GROUPAGE
+// ============================================================
+function normaliserNumFactureLien(numStr) {
+  return String(numStr || "")
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/^n°/i, "")
+    .trim();
+}
+window.normaliserNumFactureLien = normaliserNumFactureLien;
+
+function _getRgGarantieMoisLocalMap() {
+  try {
+    return JSON.parse(localStorage.getItem("stcco_rg_garantie_mois_map") || "{}") || {};
+  } catch (e) {
+    return {};
+  }
+}
+function _setRgGarantieMoisLocal(factureId, mois) {
+  if (factureId == null) return;
+  try {
+    const map = _getRgGarantieMoisLocalMap();
+    const m = parseInt(mois, 10) || 0;
+    if (m > 0) map[String(factureId)] = m;
+    else delete map[String(factureId)];
+    localStorage.setItem("stcco_rg_garantie_mois_map", JSON.stringify(map));
+  } catch (e) {}
+}
+function getRgGarantieMoisFacture(f, commandeObj = null) {
+  if (!f) return 0;
+  const fromDb = parseInt(f.rg_garantie_mois, 10);
+  if (Number.isFinite(fromDb) && fromDb > 0) return fromDb;
+  const localMap = _getRgGarantieMoisLocalMap();
+  const fromLocal = parseInt(localMap[String(f.id)], 10);
+  if (Number.isFinite(fromLocal) && fromLocal > 0) return fromLocal;
+  const fromCmd = commandeObj ? parseInt(commandeObj.garantie_mois, 10) : 0;
+  if (Number.isFinite(fromCmd) && fromCmd > 0) return fromCmd;
+  return 0;
+}
+window.getRgGarantieMoisFacture = getRgGarantieMoisFacture;
+
+function calculerDatePrevisionnelleRgDefinitive(dateFactureStr, garantieMois, fallbackDate = "") {
+  const m = parseInt(garantieMois, 10) || 0;
+  const baseStr = String(dateFactureStr || "").trim().slice(0, 10);
+  if (baseStr && /^\d{4}-\d{2}-\d{2}$/.test(baseStr) && m > 0) {
+    const parts = baseStr.split("-").map((x) => parseInt(x, 10));
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    const jourOrig = dt.getDate();
+    dt.setMonth(dt.getMonth() + m);
+    if (dt.getDate() < jourOrig) dt.setDate(0);
+    const y = dt.getFullYear();
+    const mo = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${mo}-${d}`;
+  }
+  const fb = String(fallbackDate || "").trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(fb) ? fb : "";
+}
+window.calculerDatePrevisionnelleRgDefinitive = calculerDatePrevisionnelleRgDefinitive;
+
+function calculerDateEcheanceParDelai(dateFactureStr, delaiJours) {
+  const j = parseInt(delaiJours, 10);
+  const baseStr = String(dateFactureStr || "").trim().slice(0, 10);
+  if (!baseStr || !/^\d{4}-\d{2}-\d{2}$/.test(baseStr) || !Number.isFinite(j) || j < 0) return "";
+  const p = baseStr.split("-").map((x) => parseInt(x, 10));
+  const dt = new Date(p[0], p[1] - 1, p[2]);
+  dt.setDate(dt.getDate() + j);
+  const y = dt.getFullYear();
+  const mo = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${d}`;
+}
+window.calculerDateEcheanceParDelai = calculerDateEcheanceParDelai;
+
+function _getRgSplitLocalMap() {
+  try { return JSON.parse(localStorage.getItem("stcco_rg_montants_split_map") || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function _setRgSplitLocal(factureId, mtPvrp, mtPvrd) {
+  if (factureId == null) return;
+  try {
+    const map = _getRgSplitLocalMap();
+    const p = parseFloat(mtPvrp) || 0;
+    const d = parseFloat(mtPvrd) || 0;
+    if (p > 0 || d > 0) map[String(factureId)] = { pvrp: p, pvrd: d };
+    else delete map[String(factureId)];
+    localStorage.setItem("stcco_rg_montants_split_map", JSON.stringify(map));
+  } catch (e) {}
+}
+function getRgMontantsSepares(f, hasPvrp, hasPvrd) {
+  const mtTotal = parseFloat(f?.rg_montant) || 0;
+  const dbP = parseFloat(f?.rg_montant_pvrp) || 0;
+  const dbD = parseFloat(f?.rg_montant_pvrd) || 0;
+  const loc = _getRgSplitLocalMap()[String(f?.id)] || {};
+  const locP = parseFloat(loc.pvrp) || 0;
+  const locD = parseFloat(loc.pvrd) || 0;
+
+  if (hasPvrp && hasPvrd) {
+    if (dbP > 0 || dbD > 0) {
+      return { pvrp: dbP, pvrd: dbD, total: Math.round((dbP + dbD) * 100) / 100 };
+    }
+    if (locP > 0 || locD > 0) {
+      return { pvrp: locP, pvrd: locD, total: Math.round((locP + locD) * 100) / 100 };
+    }
+    const half = Math.round((mtTotal / 2) * 100) / 100;
+    return { pvrp: half, pvrd: Math.round((mtTotal - half) * 100) / 100, total: mtTotal };
+  }
+  if (hasPvrp) {
+    const v = dbP > 0 ? dbP : (locP > 0 ? locP : mtTotal);
+    return { pvrp: v, pvrd: 0, total: v };
+  }
+  if (hasPvrd) {
+    const v = dbD > 0 ? dbD : (locD > 0 ? locD : mtTotal);
+    return { pvrp: 0, pvrd: v, total: v };
+  }
+  return { pvrp: 0, pvrd: 0, total: 0 };
+}
+window.getRgMontantsSepares = getRgMontantsSepares;
+
+function determinerTypeFactureNormalise(f) {
+  if (!f) return "Facture";
+  if (f.type_facture) return f.type_facture;
+  const nl = String(f.numero_facture || "").toLowerCase();
+  if (nl.includes("rg") || nl.includes("retenue")) return "Facture RG";
+  if (nl.includes("avance") || nl.includes("acompte")) return "Facture d'avance";
+  return "Facture";
+}
+
+function determinerPhaseRgFacture(f) {
+  if (!f) return "";
+  let ph = String(f.phase_rg || "").toLowerCase().trim();
+  if (!ph && determinerTypeFactureNormalise(f) === "Facture RG") {
+    const nl = String(f.numero_facture || "").toLowerCase();
+    if (nl.includes("pvrp") || nl.includes("provisoire")) ph = "pvrp";
+    else if (nl.includes("pvrd") || nl.includes("definit") || nl.includes("définit")) ph = "pvrd";
+  }
+  return ph;
+}
+
+function analyserStatutRgFacture(factureObj, allFacturesList = [], commandeObj = null, todayRef = null) {
+  const today = todayRef ? new Date(todayRef) : new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const typeF = determinerTypeFactureNormalise(factureObj);
+  const estPrincipale = (typeF === "Facture" || typeF === "Facture Standard" || typeF === "Facture d'avance");
+  const rgApp = estPrincipale && (
+    factureObj.rg_applicable === true ||
+    factureObj.rg_applicable === "true" ||
+    factureObj.rg_applicable === "oui" ||
+    (!!factureObj.rg_type && String(factureObj.rg_type).trim() !== "")
+  );
+  const rgType = rgApp ? String(factureObj.rg_type || "definitive").toLowerCase().trim() : "";
+  const hasPvrp = rgApp && (rgType === "provisoire" || rgType === "pvrp_pvrd");
+  const hasPvrd = rgApp && (rgType === "definitive" || rgType === "pvrp_pvrd");
+  const rgRecupManuelle = (factureObj.rg_recuperee === true || factureObj.rg_recuperee === "true" || factureObj.rg_recuperee === "oui");
+
+  const numNorm = normaliserNumFactureLien(factureObj.numero_facture);
+  const cmdId = factureObj.commande_id != null ? String(factureObj.commande_id) : "";
+
+  const facturesRgLiees = (allFacturesList || []).filter((x) => {
+    if (!x || String(x.id) === String(factureObj.id)) return false;
+    if (determinerTypeFactureNormalise(x) !== "Facture RG") return false;
+    const origNorm = normaliserNumFactureLien(x.facture_origine_numero);
+    if (origNorm && numNorm && origNorm === numNorm) return true;
+    if (!origNorm && cmdId && x.commande_id != null && String(x.commande_id) === cmdId) return true;
+    return false;
+  });
+
+  const factRgPvrp = facturesRgLiees.find((x) => {
+    const ph = determinerPhaseRgFacture(x);
+    return ph === "pvrp" || (!ph && rgType === "provisoire");
+  }) || null;
+
+  const factRgPvrd = facturesRgLiees.find((x) => {
+    const ph = determinerPhaseRgFacture(x);
+    return ph === "pvrd" || (!ph && rgType === "definitive");
+  }) || null;
+
+  const dateFactPrincipale = String(factureObj.date_facture || "").trim().slice(0, 10)
+    || (factureObj.created_at ? String(factureObj.created_at).slice(0, 10) : "");
+  const estFacturePrincipaleFacturee = !!(factureObj.numero_facture || dateFactPrincipale);
+
+  const pvrpFacturee = hasPvrp && (!!factRgPvrp || (rgRecupManuelle && rgType === "provisoire") || (rgRecupManuelle && !factRgPvrp && !factRgPvrd && rgType === "pvrp_pvrd"));
+  const pvrpAlerteRouge = hasPvrp && !pvrpFacturee && estFacturePrincipaleFacturee;
+
+  const garantieMois = getRgGarantieMoisFacture(factureObj, commandeObj);
+  const datePrevPvrd = hasPvrd
+    ? calculerDatePrevisionnelleRgDefinitive(dateFactPrincipale, garantieMois, factureObj.rg_date_echeance || "")
+    : "";
+  let datePrevPvrdObj = null;
+  if (datePrevPvrd) {
+    const p = datePrevPvrd.split("-").map((n) => parseInt(n, 10));
+    if (p.length === 3 && !p.some(isNaN)) {
+      datePrevPvrdObj = new Date(p[0], p[1] - 1, p[2]);
+      datePrevPvrdObj.setHours(0, 0, 0, 0);
+    }
+  }
+  const pvrdFacturee = hasPvrd && (!!factRgPvrd || (rgRecupManuelle && rgType === "definitive") || (rgRecupManuelle && !factRgPvrp && !factRgPvrd && rgType === "pvrp_pvrd"));
+  const pvrdEchue = !!(datePrevPvrdObj && today >= datePrevPvrdObj);
+  const pvrdAlerteRouge = hasPvrd && !pvrdFacturee && pvrdEchue;
+
+  const splitMt = getRgMontantsSepares(factureObj, hasPvrp, hasPvrd);
+  const mtTotalRg = splitMt.total;
+  const mtPvrp = splitMt.pvrp;
+  const mtPvrd = splitMt.pvrd;
+
+  return {
+    rgApplicable: rgApp,
+    rgType,
+    rgMontant: mtTotalRg,
+    rgDevise: factureObj.rg_devise || factureObj.devise || "DA",
+    dateFactPrincipale,
+    garantieMois,
+    pvrp: {
+      required: hasPvrp,
+      facturee: pvrpFacturee,
+      alerteRouge: pvrpAlerteRouge,
+      dateAttendue: dateFactPrincipale || "-",
+      factureLiee: factRgPvrp,
+      montant: mtPvrp
+    },
+    pvrd: {
+      required: hasPvrd,
+      facturee: pvrdFacturee,
+      alerteRouge: pvrdAlerteRouge,
+      echue: pvrdEchue,
+      garantieMois,
+      datePrevisionnelle: datePrevPvrd,
+      datePrevObj: datePrevPvrdObj,
+      factureLiee: factRgPvrd,
+      montant: mtPvrd
+    },
+    hasAnyAlert: pvrpAlerteRouge || pvrdAlerteRouge,
+    allFacturees: rgApp && (!hasPvrp || pvrpFacturee) && (!hasPvrd || pvrdFacturee),
+    hasAnyPending: rgApp && ((hasPvrp && !pvrpFacturee) || (hasPvrd && !pvrdFacturee))
+  };
+}
+window.analyserStatutRgFacture = analyserStatutRgFacture;
+
+function grouperFacturesAvecRgSousPrincipale(listeTriee) {
+  const principalesParNum = new Map();
+  const principalesParCmd = new Map();
+  listeTriee.forEach((f) => {
+    const t = determinerTypeFactureNormalise(f);
+    if (t === "Facture RG" || t === "Franchise" || t === "Facture TVA") return;
+    const norm = normaliserNumFactureLien(f.numero_facture);
+    if (norm && !principalesParNum.has(norm)) principalesParNum.set(norm, f);
+    if (f.commande_id != null && !principalesParCmd.has(String(f.commande_id))) {
+      principalesParCmd.set(String(f.commande_id), f);
+    }
+  });
+
+  const enfantsParParentId = new Map();
+  const estAttachee = new Set();
+
+  listeTriee.forEach((f) => {
+    if (determinerTypeFactureNormalise(f) !== "Facture RG") return;
+    let parent = null;
+    const origNorm = normaliserNumFactureLien(f.facture_origine_numero);
+    if (origNorm && principalesParNum.has(origNorm)) {
+      parent = principalesParNum.get(origNorm);
+    } else if (!origNorm && f.commande_id != null && principalesParCmd.has(String(f.commande_id))) {
+      parent = principalesParCmd.get(String(f.commande_id));
+    }
+    if (parent && String(parent.id) !== String(f.id)) {
+      const pid = String(parent.id);
+      if (!enfantsParParentId.has(pid)) enfantsParParentId.set(pid, []);
+      enfantsParParentId.get(pid).push(f);
+      estAttachee.add(String(f.id));
+    }
+  });
+
+  const resultat = [];
+  listeTriee.forEach((f) => {
+    if (estAttachee.has(String(f.id))) return;
+    resultat.push({ facture: f, estSousLigneRg: false, parentFacture: null });
+    const enfants = enfantsParParentId.get(String(f.id));
+    if (enfants && enfants.length > 0) {
+      enfants.sort((a, b) => {
+        const ord = (x) => (determinerPhaseRgFacture(x) === "pvrp" ? 0 : (determinerPhaseRgFacture(x) === "pvrd" ? 1 : 2));
+        if (ord(a) !== ord(b)) return ord(a) - ord(b);
+        return comparerNumeroFacture(a.numero_facture, b.numero_facture, a.annee_facture, b.annee_facture);
+      });
+      enfants.forEach((child) => {
+        resultat.push({ facture: child, estSousLigneRg: true, parentFacture: f });
+      });
+    }
+  });
+  return resultat;
+}
+window.grouperFacturesAvecRgSousPrincipale = grouperFacturesAvecRgSousPrincipale;
+
+function _rafraichirVuesApresModifFacture() {
+  window.facturesListe = facturesListe;
+  if (typeof majCompteurFactures === "function") majCompteurFactures();
+  if (typeof majCompteurCashOutflows === "function") majCompteurCashOutflows();
+  if (typeof window.actualiserToutesAlertes === "function") window.actualiserToutesAlertes();
+  if (typeof majCompteurCommandes === "function") majCompteurCommandes();
+  if (document.getElementById("facturesListeModal") && typeof afficherListeFactures === "function") afficherListeFactures();
+  if (typeof window.actualiserCashOutflowsOuvert === "function") window.actualiserCashOutflowsOuvert();
+  if (document.getElementById("financialPanel")?.classList.contains("show") && typeof updateFinancialCharts === "function") {
+    updateFinancialCharts(currentFinancialDivision);
+  }
+  if (typeof renderCommandesTable === "function" && document.getElementById("commandesSection")?.style.display !== "none") {
+    renderCommandesTable();
+  }
+}
+
+async function _sauvegarderFactureAvecFallbackColonnes(idOrNull, payload) {
+  const trySave = async (obj) => {
+    if (idOrNull != null) {
+      return await supabase.from("commandes_factures").update(obj).eq("id", idOrNull).select().single();
+    }
+    return await supabase.from("commandes_factures").insert([obj]).select().single();
+  };
+
+  let res = await trySave(payload);
+  if (res.error && /rg_garantie_mois|rg_montant_pvrp|rg_montant_pvrd|delai_echeance_jours|penalite_montant|penalite_pourcentage|penalite_devise|column .* does not exist/i.test(res.error.message || "")) {
+    const fallbackObj = { ...payload };
+    delete fallbackObj.rg_garantie_mois;
+    delete fallbackObj.rg_montant_pvrp;
+    delete fallbackObj.rg_montant_pvrd;
+    delete fallbackObj.delai_echeance_jours;
+    delete fallbackObj.penalite_montant;
+    delete fallbackObj.penalite_pourcentage;
+    delete fallbackObj.penalite_devise;
+    if (Object.keys(fallbackObj).length === 0 && idOrNull != null) {
+      const existing = (facturesListe || []).find((x) => String(x.id) === String(idOrNull));
+      return existing ? { ...existing, ...payload } : { id: idOrNull, ...payload };
+    }
+    res = await trySave(fallbackObj);
+  }
+  if (res.error) throw res.error;
+  return res.data;
+}
+
+// ============================================================
+// 🗑️ ACTIONS RAPIDES DE SUPPRESSION : FRANCHISE, RG, ÉCHÉANCE
+// ============================================================
+window.supprimerFranchiseFacture = async function(factureId) {
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+  if (!confirm(`Supprimer la Franchise TVA rattachée à la facture "${f.numero_facture || "#" + f.id}" ?\n(La facture repassera en TTC sans franchise)`)) return;
+  try {
+    showCmdSaving("start");
+    const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, {
+      tva_incluse: true,
+      franchise_recuperee: false,
+      franchise_montant: 0,
+      franchise_date_echeance: null
+    });
+    const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+    if (idx !== -1) facturesListe[idx] = saved;
+    showCmdSaving("success");
+    _rafraichirVuesApresModifFacture();
+  } catch (err) {
+    showCmdSaving("error", err.message);
+    alert("Erreur lors de la suppression de la franchise : " + (err.message || err));
+  }
+};
+
+window.supprimerRgFacture = async function(factureId) {
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+  if (!confirm(`Supprimer la Retenue de Garantie (RG) configurée sur la facture "${f.numero_facture || "#" + f.id}" ?`)) return;
+  try {
+    showCmdSaving("start");
+    const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, {
+      rg_applicable: false,
+      rg_type: null,
+      rg_montant: 0,
+      rg_montant_pvrp: 0,
+      rg_montant_pvrd: 0,
+      rg_garantie_mois: 0,
+      rg_date_echeance: null,
+      rg_recuperee: false
+    });
+    _setRgGarantieMoisLocal(f.id, 0);
+    _setRgSplitLocal(f.id, 0, 0);
+    const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+    if (idx !== -1) facturesListe[idx] = saved;
+    showCmdSaving("success");
+    _rafraichirVuesApresModifFacture();
+  } catch (err) {
+    showCmdSaving("error", err.message);
+    alert("Erreur lors de la suppression de la Retenue de Garantie : " + (err.message || err));
+  }
+};
+
+window.supprimerEcheanceFacture = async function(factureId) {
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+  if (!confirm(`Supprimer la date d'échéance de la facture "${f.numero_facture || "#" + f.id}" ?`)) return;
+  try {
+    showCmdSaving("start");
+    const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, {
+      date_echeance: null,
+      delai_echeance_jours: 0
+    });
+    const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+    if (idx !== -1) facturesListe[idx] = saved;
+    showCmdSaving("success");
+    _rafraichirVuesApresModifFacture();
+  } catch (err) {
+    showCmdSaving("error", err.message);
+    alert("Erreur lors de la suppression de l'échéance : " + (err.message || err));
+  }
+};
+
+// ============================================================
+// 🚨 PÉNALITÉ SUR FACTURE (% AUTO OU MONTANT DIRECT, AFFICHAGE ROUGE AVEC SIGNE -)
+// ============================================================
+function _getPenaliteLocalMap() {
+  try { return JSON.parse(localStorage.getItem("stcco_facture_penalite_map") || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function _setPenaliteLocal(factureId, montant, pct, devise) {
+  if (factureId == null) return;
+  try {
+    const map = _getPenaliteLocalMap();
+    const m = parseFloat(montant) || 0;
+    if (m > 0) map[String(factureId)] = { montant: m, pct: parseFloat(pct) || 0, devise: devise || "DA" };
+    else delete map[String(factureId)];
+    localStorage.setItem("stcco_facture_penalite_map", JSON.stringify(map));
+  } catch (e) {}
+}
+function getPenaliteFacture(f) {
+  if (!f) return { montant: 0, pct: 0, devise: "DA" };
+  const dbMt = parseFloat(f.penalite_montant) || 0;
+  const dbPct = parseFloat(f.penalite_pourcentage) || 0;
+  if (dbMt > 0) {
+    return { montant: dbMt, pct: dbPct, devise: f.penalite_devise || f.devise || "DA" };
+  }
+  const loc = _getPenaliteLocalMap()[String(f.id)];
+  if (loc && parseFloat(loc.montant) > 0) {
+    return { montant: parseFloat(loc.montant) || 0, pct: parseFloat(loc.pct) || 0, devise: loc.devise || f.devise || "DA" };
+  }
+  return { montant: 0, pct: 0, devise: f.devise || "DA" };
+}
+window.getPenaliteFacture = getPenaliteFacture;
+
+window.supprimerPenaliteFacture = async function(factureId) {
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+  if (!confirm(`Supprimer la pénalité de la facture "${f.numero_facture || "#" + f.id}" ?`)) return;
+  try {
+    showCmdSaving("start");
+    const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, {
+      penalite_montant: 0,
+      penalite_pourcentage: 0,
+      penalite_devise: f.devise || "DA"
+    });
+    _setPenaliteLocal(f.id, 0, 0, f.devise || "DA");
+    if (saved) {
+      saved.penalite_montant = 0;
+      saved.penalite_pourcentage = 0;
+    }
+    const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+    if (idx !== -1) facturesListe[idx] = saved;
+    showCmdSaving("success");
+    _rafraichirVuesApresModifFacture();
+  } catch (err) {
+    showCmdSaving("error", err.message);
+    alert("Erreur lors de la suppression de la pénalité : " + (err.message || err));
+  }
+};
+
+window.ouvrirModalPenaliteFacture = function(factureId) {
+  const roleNorm = currentUser ? normaliserRoleUtilisateur(currentUser.role, currentUser.username) : "";
+  if (roleNorm !== "direction" && roleNorm !== "admin" && roleNorm !== "logistique") {
+    alert("Action réservée à la Direction et à la Logistique.");
+    return;
+  }
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+
+  ensureStccoAncienModalStyles();
+  document.getElementById("modalPenaliteFacture")?.remove();
+
+  const mtBase = parseFloat(f.montant_ht) || 0;
+  const devBase = f.devise || "DA";
+  const penInit = getPenaliteFacture(f);
+  const hasPenInit = penInit.montant > 0;
+
+  const html = `
+  <div id="modalPenaliteFacture" class="stcco-modal-overlay" style="z-index:20145 !important;">
+    <div class="stcco-modal-card" style="width:580px !important;">
+      <div style="background:linear-gradient(135deg,#dc2626,#991b1b);color:white;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-minus-circle" style="color:#fef08a;"></i>
+          ${hasPenInit ? "Modifier la Pénalité" : "Ajouter une Pénalité"} — Facture ${escapeHtml(f.numero_facture || "#" + f.id)}
+        </div>
+        <button type="button" onclick="document.getElementById('modalPenaliteFacture').remove()" style="background:rgba(255,255,255,0.2);border:none;color:white;font-size:20px;width:32px;height:32px;border-radius:50%;cursor:pointer;">&times;</button>
+      </div>
+      <form id="formPenaliteFacture" class="stcco-modal-body">
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 14px;font-size:12px;color:#7f1d1d;">
+          <strong>Facture :</strong> ${escapeHtml(f.numero_facture || "-")} &nbsp;•&nbsp;
+          <strong>Montant de base :</strong> ${mtBase.toLocaleString("fr-FR")} ${escapeHtml(devBase)}<br>
+          <span style="font-size:11px;">Saisissez un <strong>pourcentage (%)</strong> (calcul automatique) <strong>OU</strong> directement le <strong>montant de la pénalité</strong>.</span>
+        </div>
+
+        <div class="stcco-form-grid">
+          <div class="stcco-field">
+            <label for="penPctInput">Pénalité en pourcentage (%)</label>
+            <input type="number" step="0.01" min="0" max="100" id="penPctInput" value="${penInit.pct > 0 ? penInit.pct : ""}" placeholder="Ex: 5">
+            <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+              <button type="button" class="btn-pen-pct" data-p="1" style="padding:3px 8px;border-radius:6px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:11px;cursor:pointer;">1%</button>
+              <button type="button" class="btn-pen-pct" data-p="2" style="padding:3px 8px;border-radius:6px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:11px;cursor:pointer;">2%</button>
+              <button type="button" class="btn-pen-pct" data-p="5" style="padding:3px 8px;border-radius:6px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:11px;cursor:pointer;">5%</button>
+              <button type="button" class="btn-pen-pct" data-p="10" style="padding:3px 8px;border-radius:6px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:11px;cursor:pointer;">10%</button>
+            </div>
+          </div>
+          <div class="stcco-field">
+            <label for="penMtInput">Montant Pénalité (saisie directe ou calculé) *</label>
+            <div class="stcco-input-group">
+              <input type="number" step="0.01" min="0.01" id="penMtInput" required value="${penInit.montant > 0 ? penInit.montant : ""}" placeholder="0.00">
+              <select id="penDevSelect">
+                ${["DA", "€", "$"].map((dv) => `<option value="${dv}" ${(penInit.devise || devBase) === dv ? "selected" : ""}>${dv}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="penPreviewBox" style="background:#fee2e2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 14px;font-size:12.5px;font-weight:800;color:#991b1b;text-align:center;"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+          <div>
+            ${hasPenInit ? `<button type="button" id="btnDelPenModal" style="padding:8px 12px;border-radius:8px;border:1px solid #fecaca;background:#fee2e2;color:#b91c1c;font-weight:800;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i> Supprimer</button>` : ""}
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button type="button" onclick="document.getElementById('modalPenaliteFacture').remove()" style="padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;background:white;color:#475569;font-weight:700;cursor:pointer;">Annuler</button>
+            <button type="submit" id="btnSavePenFact" style="padding:8px 18px;border-radius:8px;border:none;background:linear-gradient(135deg,#dc2626,#991b1b);color:white;font-weight:800;cursor:pointer;">
+              <i class="fas fa-save"></i> Enregistrer
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+
+  const inpPct = document.getElementById("penPctInput");
+  const inpMt = document.getElementById("penMtInput");
+  const selDev = document.getElementById("penDevSelect");
+  const prevBox = document.getElementById("penPreviewBox");
+
+  const majPreviewPen = () => {
+    if (!prevBox) return;
+    const m = Math.abs(parseFloat(inpMt.value) || 0);
+    const p = parseFloat(inpPct.value) || 0;
+    const dv = selDev.value || devBase;
+    if (m <= 0) {
+      prevBox.style.background = "#f8fafc";
+      prevBox.style.borderColor = "#cbd5e1";
+      prevBox.style.color = "#64748b";
+      prevBox.textContent = "Saisissez un pourcentage ou un montant pour voir l'aperçu de la pénalité.";
+      return;
+    }
+    prevBox.style.background = "#fee2e2";
+    prevBox.style.borderColor = "#ef4444";
+    prevBox.style.color = "#991b1b";
+    const netHtml = (dv === devBase && mtBase > 0)
+      ? ` &nbsp;•&nbsp; <span style="color:#7f1d1d;">Net après pénalité : ${Math.max(0, mtBase - m).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${escapeHtml(dv)}</span>`
+      : "";
+    prevBox.innerHTML = `🔴 Pénalité appliquée : <span style="font-size:14px;">- ${m.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${escapeHtml(dv)}</span>${p > 0 ? ` (-${p} %)` : ""}${netHtml}`;
+  };
+
+  const calcDepuisPct = (pctVal) => {
+    const p = parseFloat(pctVal);
+    if (mtBase > 0 && Number.isFinite(p) && p >= 0) {
+      inpMt.value = ((mtBase * p) / 100).toFixed(2);
+      if (selDev) selDev.value = devBase;
+    }
+    majPreviewPen();
+  };
+
+  inpPct?.addEventListener("input", () => calcDepuisPct(inpPct.value));
+  inpMt?.addEventListener("input", () => {
+    const m = Math.abs(parseFloat(inpMt.value) || 0);
+    if (mtBase > 0 && selDev.value === devBase && m > 0) {
+      inpPct.value = ((m / mtBase) * 100).toFixed(2).replace(/\.00$/, "");
+    } else if (m <= 0) {
+      inpPct.value = "";
+    }
+    majPreviewPen();
+  });
+  selDev?.addEventListener("change", majPreviewPen);
+  document.querySelectorAll("#modalPenaliteFacture .btn-pen-pct").forEach((b) => {
+    b.addEventListener("click", () => {
+      inpPct.value = b.getAttribute("data-p");
+      calcDepuisPct(inpPct.value);
+    });
+  });
+  document.getElementById("btnDelPenModal")?.addEventListener("click", async () => {
+    document.getElementById("modalPenaliteFacture")?.remove();
+    await window.supprimerPenaliteFacture(f.id);
+  });
+  majPreviewPen();
+
+  document.getElementById("formPenaliteFacture")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSavePenFact");
+    const mtVal = Math.abs(parseFloat(inpMt.value) || 0);
+    const pctVal = parseFloat(inpPct.value) || 0;
+    const devVal = selDev.value || devBase;
+    if (mtVal <= 0) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...'; }
+    try {
+      const updateObj = {
+        penalite_montant: mtVal,
+        penalite_pourcentage: pctVal,
+        penalite_devise: devVal
+      };
+      const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, updateObj);
+      _setPenaliteLocal(f.id, mtVal, pctVal, devVal);
+      if (saved) {
+        if (saved.penalite_montant == null || saved.penalite_montant === 0) saved.penalite_montant = mtVal;
+        if (saved.penalite_pourcentage == null) saved.penalite_pourcentage = pctVal;
+        if (!saved.penalite_devise) saved.penalite_devise = devVal;
+      }
+      const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+      if (idx !== -1) facturesListe[idx] = saved;
+      document.getElementById("modalPenaliteFacture")?.remove();
+      showCmdSaving("success");
+      _rafraichirVuesApresModifFacture();
+    } catch (err) {
+      alert("Erreur lors de l'enregistrement de la pénalité : " + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Enregistrer'; }
+    }
+  });
+};
+
+// ============================================================
+// 📅 MODAL DIRECTE : ÉCHÉANCE FACTURE (DATE OU DÉLAI EN JOURS AUTO)
+// ============================================================
+window.ouvrirModalEcheanceFacture = function(factureId) {
+  const roleNorm = currentUser ? normaliserRoleUtilisateur(currentUser.role, currentUser.username) : "";
+  if (roleNorm !== "direction" && roleNorm !== "admin" && roleNorm !== "logistique") {
+    alert("Action réservée à la Direction et à la Logistique.");
+    return;
+  }
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+
+  ensureStccoAncienModalStyles();
+  document.getElementById("modalEcheanceFacture")?.remove();
+
+  const dateFactInit = String(f.date_facture || "").trim().slice(0, 10)
+    || (f.created_at ? String(f.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const dateEchInit = String(f.date_echeance || "").trim().slice(0, 10);
+  let delaiInit = parseInt(f.delai_echeance_jours, 10) || "";
+  if (!delaiInit && dateFactInit && dateEchInit) {
+    const pf = dateFactInit.split("-").map(Number);
+    const pe = dateEchInit.split("-").map(Number);
+    const diff = Math.round((new Date(pe[0], pe[1] - 1, pe[2]) - new Date(pf[0], pf[1] - 1, pf[2])) / 86400000);
+    if (Number.isFinite(diff) && diff >= 0) delaiInit = diff;
+  }
+
+  const isReglee = (f.etat_reglement === "regle");
+
+  const html = `
+  <div id="modalEcheanceFacture" class="stcco-modal-overlay" style="z-index:20145 !important;">
+    <div class="stcco-modal-card" style="width:560px !important;">
+      <div style="background:linear-gradient(135deg,#0284c7,#003d75);color:white;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-calendar-check" style="color:#fde047;"></i>
+          ${dateEchInit ? "Modifier l'Échéance" : "Ajouter une Échéance"} — Facture ${escapeHtml(f.numero_facture || "#" + f.id)}
+        </div>
+        <button type="button" onclick="document.getElementById('modalEcheanceFacture').remove()" style="background:rgba(255,255,255,0.2);border:none;color:white;font-size:20px;width:32px;height:32px;border-radius:50%;cursor:pointer;">&times;</button>
+      </div>
+      <form id="formEcheanceFacture" class="stcco-modal-body">
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 14px;font-size:12px;color:#0c4a6e;">
+          Saisissez <strong>un délai en jours</strong> (calculé automatiquement depuis la date de facturation) <strong>OU</strong> directement la <strong>date d'échéance</strong>.
+        </div>
+
+        <div class="stcco-form-grid">
+          <div class="stcco-field">
+            <label for="echDateFact">Date de facturation</label>
+            <input type="date" id="echDateFact" value="${escapeHtml(dateFactInit)}">
+          </div>
+          <div class="stcco-field">
+            <label for="echDelaiJours">Délai de paiement (en jours)</label>
+            <input type="number" min="0" max="1825" id="echDelaiJours" value="${delaiInit}" placeholder="Ex: 30, 45, 60...">
+            <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+              <button type="button" class="btn-ech-delai" data-j="30" style="padding:3px 8px;border-radius:6px;border:1px solid #7dd3fc;background:#f0f9ff;color:#0369a1;font-weight:800;font-size:11px;cursor:pointer;">+30j</button>
+              <button type="button" class="btn-ech-delai" data-j="45" style="padding:3px 8px;border-radius:6px;border:1px solid #7dd3fc;background:#f0f9ff;color:#0369a1;font-weight:800;font-size:11px;cursor:pointer;">+45j</button>
+              <button type="button" class="btn-ech-delai" data-j="60" style="padding:3px 8px;border-radius:6px;border:1px solid #7dd3fc;background:#f0f9ff;color:#0369a1;font-weight:800;font-size:11px;cursor:pointer;">+60j</button>
+              <button type="button" class="btn-ech-delai" data-j="90" style="padding:3px 8px;border-radius:6px;border:1px solid #7dd3fc;background:#f0f9ff;color:#0369a1;font-weight:800;font-size:11px;cursor:pointer;">+90j</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stcco-field">
+          <label for="echDateFinale">Date d'échéance finale *</label>
+          <input type="date" id="echDateFinale" required value="${escapeHtml(dateEchInit)}" style="font-weight:800 !important;">
+        </div>
+
+        <div id="echStatutPreview" style="border-radius:10px;padding:10px 14px;font-size:12px;font-weight:700;"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+          <div>
+            ${dateEchInit ? `<button type="button" id="btnDelEchModal" style="padding:8px 12px;border-radius:8px;border:1px solid #fecaca;background:#fee2e2;color:#b91c1c;font-weight:800;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i> Supprimer l'échéance</button>` : ""}
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button type="button" onclick="document.getElementById('modalEcheanceFacture').remove()" style="padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;background:white;color:#475569;font-weight:700;cursor:pointer;">Annuler</button>
+            <button type="submit" id="btnSaveEchFact" style="padding:8px 18px;border-radius:8px;border:none;background:linear-gradient(135deg,#0284c7,#003d75);color:white;font-weight:800;cursor:pointer;">
+              <i class="fas fa-save"></i> Enregistrer
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+
+  const inpDateFact = document.getElementById("echDateFact");
+  const inpDelai = document.getElementById("echDelaiJours");
+  const inpDateFin = document.getElementById("echDateFinale");
+  const prevBox = document.getElementById("echStatutPreview");
+
+  const majPreviewEch = () => {
+    if (!prevBox) return;
+    const val = inpDateFin.value;
+    if (!val) {
+      prevBox.style.background = "#f8fafc";
+      prevBox.style.color = "#64748b";
+      prevBox.style.border = "1px solid #e2e8f0";
+      prevBox.innerHTML = "Choisissez un délai en jours ou une date d'échéance.";
+      return;
+    }
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const p = val.split("-").map(Number);
+    const dEch = new Date(p[0], p[1] - 1, p[2]);
+    if (isReglee) {
+      prevBox.style.background = "#dcfce7"; prevBox.style.color = "#166534"; prevBox.style.border = "1px solid #86efac";
+      prevBox.innerHTML = `<i class="fas fa-check-circle"></i> Facture déjà <strong>Réglée (Vert)</strong> — Échéance : ${val}`;
+    } else if (dEch < today) {
+      prevBox.style.background = "#fee2e2"; prevBox.style.color = "#991b1b"; prevBox.style.border = "1px solid #ef4444";
+      prevBox.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Non réglée & délai dépassé → la facture passera en <strong>ROUGE (Échue / En retard)</strong> !`;
+    } else {
+      prevBox.style.background = "#fef9c3"; prevBox.style.color = "#854d0e"; prevBox.style.border = "1px solid #fde047";
+      prevBox.innerHTML = `<i class="fas fa-clock"></i> Non réglée & échéance non dépassée → la facture restera en <strong>JAUNE (En attente)</strong> jusqu'au ${val}.`;
+    }
+  };
+
+  const recalcDepuisDelai = () => {
+    const j = parseInt(inpDelai.value, 10);
+    if (inpDateFact.value && Number.isFinite(j) && j >= 0) {
+      inpDateFin.value = calculerDateEcheanceParDelai(inpDateFact.value, j);
+    }
+    majPreviewEch();
+  };
+
+  inpDelai?.addEventListener("input", recalcDepuisDelai);
+  inpDateFact?.addEventListener("change", () => {
+    if (inpDelai.value !== "") recalcDepuisDelai();
+    else majPreviewEch();
+  });
+  inpDateFin?.addEventListener("change", () => {
+    if (inpDateFact.value && inpDateFin.value) {
+      const pf = inpDateFact.value.split("-").map(Number);
+      const pe = inpDateFin.value.split("-").map(Number);
+      const diff = Math.round((new Date(pe[0], pe[1] - 1, pe[2]) - new Date(pf[0], pf[1] - 1, pf[2])) / 86400000);
+      inpDelai.value = (Number.isFinite(diff) && diff >= 0) ? diff : "";
+    }
+    majPreviewEch();
+  });
+  document.querySelectorAll("#modalEcheanceFacture .btn-ech-delai").forEach((b) => {
+    b.addEventListener("click", () => {
+      inpDelai.value = b.getAttribute("data-j");
+      recalcDepuisDelai();
+    });
+  });
+  document.getElementById("btnDelEchModal")?.addEventListener("click", async () => {
+    document.getElementById("modalEcheanceFacture")?.remove();
+    await window.supprimerEcheanceFacture(f.id);
+  });
+  majPreviewEch();
+
+  document.getElementById("formEcheanceFacture")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveEchFact");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...'; }
+    try {
+      const updateObj = {
+        date_facture: inpDateFact.value || f.date_facture || null,
+        date_echeance: inpDateFin.value || null,
+        delai_echeance_jours: parseInt(inpDelai.value, 10) || 0
+      };
+      const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, updateObj);
+      const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+      if (idx !== -1) facturesListe[idx] = saved;
+      document.getElementById("modalEcheanceFacture")?.remove();
+      showCmdSaving("success");
+      _rafraichirVuesApresModifFacture();
+    } catch (err) {
+      alert("Erreur lors de l'enregistrement de l'échéance : " + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Enregistrer'; }
+    }
+  });
+};
+
+// ============================================================
+// ➕ MODAL DIRECTE : AJOUTER / MODIFIER FRANCHISE TVA DEPUIS LA LISTE
+// ============================================================
+window.ouvrirModalFranchiseDirecte = function(factureId) {
+  const roleNorm = currentUser ? normaliserRoleUtilisateur(currentUser.role, currentUser.username) : "";
+  if (roleNorm !== "direction" && roleNorm !== "admin" && roleNorm !== "logistique") {
+    alert("Action réservée à la Direction et à la Logistique.");
+    return;
+  }
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+
+  ensureStccoAncienModalStyles();
+  document.getElementById("modalFranchiseDirecte")?.remove();
+
+  const mtHt = parseFloat(f.montant_ht) || 0;
+  const hasFranchiseActuelle = (f.tva_incluse === false || f.tva_incluse === "false" || f.tva_incluse === "non" || f.type_facture === "Franchise");
+  const isRecup = (f.franchise_recuperee === true || f.franchise_recuperee === "true" || f.franchise_recuperee === "oui");
+  const statutInit = !hasFranchiseActuelle ? "non_recuperee" : (isRecup ? "recuperee" : "non_recuperee");
+  const mtInit = parseFloat(f.franchise_montant) > 0 ? parseFloat(f.franchise_montant) : Math.round(mtHt * 0.19);
+  const dateEchInit = f.franchise_date_echeance || f.date_echeance || "";
+
+  const html = `
+  <div id="modalFranchiseDirecte" class="stcco-modal-overlay" style="z-index:20140 !important;">
+    <div class="stcco-modal-card" style="width:540px !important;">
+      <div style="background:linear-gradient(135deg,#d97706,#b45309);color:white;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-certificate" style="color:#fef08a;"></i>
+          ${hasFranchiseActuelle ? "Modifier la Franchise TVA" : "Ajouter une Franchise TVA"} — ${escapeHtml(f.numero_facture || "#" + f.id)}
+        </div>
+        <button type="button" onclick="document.getElementById('modalFranchiseDirecte').remove()" style="background:rgba(255,255,255,0.2);border:none;color:white;font-size:20px;width:32px;height:32px;border-radius:50%;cursor:pointer;">&times;</button>
+      </div>
+      <form id="formFranchiseDirecte" class="stcco-modal-body">
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;font-size:12px;color:#78350f;">
+          <strong>Facture :</strong> ${escapeHtml(f.numero_facture || "-")} &nbsp;•&nbsp;
+          <strong>Montant HT :</strong> ${mtHt.toLocaleString("fr-FR")} ${escapeHtml(f.devise || "DA")}
+        </div>
+        <div class="stcco-field">
+          <label for="frDirStatut">Statut de la Franchise TVA *</label>
+          <select id="frDirStatut" style="font-weight:700 !important;">
+            <option value="non_recuperee" ${statutInit === "non_recuperee" ? "selected" : ""}>🔴 Franchise NON récupérée (Alerte rouge active)</option>
+            <option value="recuperee" ${statutInit === "recuperee" ? "selected" : ""}>✅ Franchise RÉCUPÉRÉE</option>
+            ${f.type_facture !== "Franchise" ? `<option value="aucune">✖ Retirer la franchise (Facture TTC sans franchise)</option>` : ""}
+          </select>
+        </div>
+        <div id="frDirChampsWrap" class="stcco-form-grid">
+          <div class="stcco-field">
+            <label for="frDirMontant">Montant Franchise (${escapeHtml(f.devise || "DA")})</label>
+            <input type="number" step="0.01" min="0" id="frDirMontant" value="${mtInit}" placeholder="Auto 19%">
+          </div>
+          <div class="stcco-field">
+            <label for="frDirDateEch">Date d'échéance Franchise</label>
+            <input type="date" id="frDirDateEch" value="${escapeHtml(dateEchInit)}">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+          <button type="button" onclick="document.getElementById('modalFranchiseDirecte').remove()" style="padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;background:white;color:#475569;font-weight:700;cursor:pointer;">Annuler</button>
+          <button type="submit" id="btnSaveFrDir" style="padding:8px 18px;border-radius:8px;border:none;background:linear-gradient(135deg,#d97706,#b45309);color:white;font-weight:800;cursor:pointer;">
+            <i class="fas fa-save"></i> Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+
+  const selStatut = document.getElementById("frDirStatut");
+  const champsWrap = document.getElementById("frDirChampsWrap");
+  const toggleChamps = () => {
+    if (champsWrap) champsWrap.style.display = selStatut.value === "aucune" ? "none" : "grid";
+  };
+  selStatut?.addEventListener("change", toggleChamps);
+  toggleChamps();
+
+  document.getElementById("formFranchiseDirecte")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveFrDir");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...'; }
+    try {
+      const mode = selStatut.value;
+      const updateObj = mode === "aucune"
+        ? { tva_incluse: true, franchise_recuperee: false, franchise_montant: 0, franchise_date_echeance: null }
+        : {
+            tva_incluse: false,
+            franchise_recuperee: (mode === "recuperee"),
+            franchise_montant: parseFloat(document.getElementById("frDirMontant").value) || Math.round(mtHt * 0.19),
+            franchise_date_echeance: document.getElementById("frDirDateEch").value || null
+          };
+      const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, updateObj);
+      const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+      if (idx !== -1) facturesListe[idx] = saved;
+      document.getElementById("modalFranchiseDirecte")?.remove();
+      showCmdSaving("success");
+      _rafraichirVuesApresModifFacture();
+    } catch (err) {
+      alert("Erreur lors de l'enregistrement de la franchise : " + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Enregistrer'; }
+    }
+  });
+};
+
+// ============================================================
+// ⚙️ MODAL DIRECTE : CONFIGURER RETENUE DE GARANTIE (PVRP / PVRD / PÉRIODE GARANTIE)
+// ============================================================
+window.ouvrirModalConfigRgFacture = function(factureId) {
+  const roleNorm = currentUser ? normaliserRoleUtilisateur(currentUser.role, currentUser.username) : "";
+  if (roleNorm !== "direction" && roleNorm !== "admin" && roleNorm !== "logistique") {
+    alert("Action réservée à la Direction et à la Logistique.");
+    return;
+  }
+  const f = (facturesListe || []).find((x) => String(x.id) === String(factureId));
+  if (!f) return;
+  const commande = f.commande_id != null ? (commandesListe || []).find((c) => String(c.id) === String(f.commande_id)) : null;
+
+  ensureStccoAncienModalStyles();
+  document.getElementById("modalConfigRgFacture")?.remove();
+
+  const mtHt = parseFloat(f.montant_ht) || 0;
+  const dateFact = String(f.date_facture || "").trim().slice(0, 10) || (f.created_at ? String(f.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const rgAppInit = (f.rg_applicable === true || f.rg_applicable === "true" || f.rg_applicable === "oui" || !!f.rg_type);
+  const rgTypeInit = rgAppInit ? (f.rg_type || "definitive") : "";
+  const hasPInit = (rgTypeInit === "provisoire" || rgTypeInit === "pvrp_pvrd");
+  const hasDInit = (rgTypeInit === "definitive" || rgTypeInit === "pvrp_pvrd");
+  const splitInit = getRgMontantsSepares(f, hasPInit, hasDInit);
+  const rgMtPvrpInit = splitInit.pvrp > 0 ? splitInit.pvrp : "";
+  const rgMtPvrdInit = splitInit.pvrd > 0 ? splitInit.pvrd : "";
+  const rgDevInit = f.rg_devise || f.devise || "DA";
+  const rgMoisInit = getRgGarantieMoisFacture(f, commande) || "";
+  const rgDateEchInit = f.rg_date_echeance || calculerDatePrevisionnelleRgDefinitive(dateFact, rgMoisInit, "");
+
+  const html = `
+  <div id="modalConfigRgFacture" class="stcco-modal-overlay" style="z-index:20140 !important;">
+    <div class="stcco-modal-card" style="width:670px !important;">
+      <div style="background:linear-gradient(135deg,#7c3aed,#4f46e5);color:white;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-shield-alt" style="color:#fde047;"></i>
+          Retenue de Garantie — Facture ${escapeHtml(f.numero_facture || "#" + f.id)}
+        </div>
+        <button type="button" onclick="document.getElementById('modalConfigRgFacture').remove()" style="background:rgba(255,255,255,0.2);border:none;color:white;font-size:20px;width:32px;height:32px;border-radius:50%;cursor:pointer;">&times;</button>
+      </div>
+      <form id="formConfigRgFacture" class="stcco-modal-body">
+        <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:10px 14px;font-size:12px;color:#4c1d95;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <span><strong>Facture :</strong> ${escapeHtml(f.numero_facture || "-")}</span>
+          <span>• <strong>Base HT :</strong> ${mtHt.toLocaleString("fr-FR")} ${escapeHtml(f.devise || "DA")}</span>
+          <span>• <strong>Date facturation :</strong> <input type="date" id="cfgRgDateFact" value="${escapeHtml(dateFact)}" style="border:1px solid #c4b5fd;border-radius:6px;padding:2px 6px;font-size:12px;font-weight:700;color:#4c1d95;background:white;"></span>
+        </div>
+
+        <div class="stcco-form-grid">
+          <div class="stcco-field">
+            <label for="cfgRgType">Type de Retenue de Garantie *</label>
+            <select id="cfgRgType" style="font-weight:700 !important;">
+              <option value="" ${rgTypeInit === "" ? "selected" : ""}>Aucune retenue de garantie</option>
+              <option value="provisoire" ${rgTypeInit === "provisoire" ? "selected" : ""}>RG Provisoire (PVRP)</option>
+              <option value="definitive" ${rgTypeInit === "definitive" ? "selected" : ""}>RG Définitive (PVRD)</option>
+              <option value="pvrp_pvrd" ${rgTypeInit === "pvrp_pvrd" ? "selected" : ""}>Les deux : Provisoire (PVRP) + Définitive (PVRD)</option>
+            </select>
+          </div>
+          <div class="stcco-field">
+            <label for="cfgRgDevise">Devise RG</label>
+            <select id="cfgRgDevise" style="font-weight:700 !important;">
+              ${["DA", "€", "$"].map((dv) => `<option value="${dv}" ${rgDevInit === dv ? "selected" : ""}>${dv}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+
+        <!-- BLOC MONTANT RG PROVISOIRE (PVRP) -->
+        <div id="cfgRgPvrpBox" style="display:none;background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11.5px;font-weight:800;color:#991b1b;text-transform:uppercase;margin-bottom:8px;">
+            <i class="fas fa-lock"></i> RG Provisoire (PVRP) — Montant & Calcul automatique %
+          </div>
+          <div class="stcco-form-grid">
+            <div class="stcco-field">
+              <label for="cfgRgMtPvrp">Montant RG Provisoire (PVRP) *</label>
+              <input type="number" step="0.01" min="0" id="cfgRgMtPvrp" value="${rgMtPvrpInit}" placeholder="0.00">
+            </div>
+            <div class="stcco-field">
+              <label for="cfgRgPctPvrp">Calcul rapide (% sur HT)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" id="btnCfgPvrp5" style="padding:6px 11px;border-radius:7px;border:1px solid #f87171;background:white;color:#b91c1c;font-weight:800;font-size:11.5px;cursor:pointer;">5%</button>
+                <button type="button" id="btnCfgPvrp10" style="padding:6px 11px;border-radius:7px;border:1px solid #f87171;background:white;color:#b91c1c;font-weight:800;font-size:11.5px;cursor:pointer;">10%</button>
+                <input type="number" step="0.1" min="0" max="100" id="cfgRgPctPvrp" placeholder="% libre" style="width:90px !important;">
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:6px;font-size:11.5px;color:#7f1d1d;font-weight:600;">
+            <i class="fas fa-bell"></i> Passe automatiquement en alerte rouge dès que la facture principale est facturée (disparaît dès que la Facture RG Provisoire est créée).
+          </div>
+        </div>
+
+        <!-- BLOC MONTANT & GARANTIE RG DÉFINITIVE (PVRD) -->
+        <div id="cfgRgPvrdBox" style="display:none;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:12px 14px;">
+          <div style="font-size:11.5px;font-weight:800;color:#92400e;text-transform:uppercase;margin-bottom:8px;">
+            <i class="fas fa-calendar-alt"></i> RG Définitive (PVRD) — Montant, % & Période de garantie
+          </div>
+          <div class="stcco-form-grid">
+            <div class="stcco-field">
+              <label for="cfgRgMtPvrd">Montant RG Définitive (PVRD) *</label>
+              <input type="number" step="0.01" min="0" id="cfgRgMtPvrd" value="${rgMtPvrdInit}" placeholder="0.00">
+            </div>
+            <div class="stcco-field">
+              <label for="cfgRgPctPvrd">Calcul rapide (% sur HT)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" id="btnCfgPvrd5" style="padding:6px 11px;border-radius:7px;border:1px solid #f59e0b;background:white;color:#b45309;font-weight:800;font-size:11.5px;cursor:pointer;">5%</button>
+                <button type="button" id="btnCfgPvrd10" style="padding:6px 11px;border-radius:7px;border:1px solid #f59e0b;background:white;color:#b45309;font-weight:800;font-size:11.5px;cursor:pointer;">10%</button>
+                <input type="number" step="0.1" min="0" max="100" id="cfgRgPctPvrd" placeholder="% libre" style="width:90px !important;">
+              </div>
+            </div>
+            <div class="stcco-field">
+              <label for="cfgRgGarantieMois">Période de garantie (en mois) *</label>
+              <input type="number" min="0" max="120" id="cfgRgGarantieMois" value="${rgMoisInit}" placeholder="Ex: 12">
+            </div>
+            <div class="stcco-field">
+              <label for="cfgRgDatePrev">Date prévisionnelle de facturation RG Définitive</label>
+              <input type="date" id="cfgRgDatePrev" value="${escapeHtml(rgDateEchInit)}">
+            </div>
+          </div>
+          <div id="cfgRgPreviewText" style="margin-top:8px;font-size:12px;font-weight:700;color:#6d28d9;"></div>
+        </div>
+
+        <div id="cfgRgTotalBanner" style="display:none;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:800;color:#4c1d95;text-align:right;"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+          <div>
+            ${rgAppInit ? `<button type="button" id="btnDelRgModal" style="padding:8px 12px;border-radius:8px;border:1px solid #fecaca;background:#fee2e2;color:#b91c1c;font-weight:800;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i> Supprimer la RG</button>` : ""}
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button type="button" onclick="document.getElementById('modalConfigRgFacture').remove()" style="padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;background:white;color:#475569;font-weight:700;cursor:pointer;">Annuler</button>
+            <button type="submit" id="btnSaveCfgRg" style="padding:8px 18px;border-radius:8px;border:none;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:white;font-weight:800;cursor:pointer;">
+              <i class="fas fa-save"></i> Enregistrer la RG
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+
+  const selType = document.getElementById("cfgRgType");
+  const selDev = document.getElementById("cfgRgDevise");
+  const inpDateFact = document.getElementById("cfgRgDateFact");
+  const inpMois = document.getElementById("cfgRgGarantieMois");
+  const inpDatePrev = document.getElementById("cfgRgDatePrev");
+  const boxPvrp = document.getElementById("cfgRgPvrpBox");
+  const boxPvrd = document.getElementById("cfgRgPvrdBox");
+  const prevText = document.getElementById("cfgRgPreviewText");
+  const totalBanner = document.getElementById("cfgRgTotalBanner");
+  const inpMtPvrp = document.getElementById("cfgRgMtPvrp");
+  const inpMtPvrd = document.getElementById("cfgRgMtPvrd");
+  const inpPctPvrp = document.getElementById("cfgRgPctPvrp");
+  const inpPctPvrd = document.getElementById("cfgRgPctPvrd");
+
+  const majTotal = () => {
+    const t = selType.value;
+    if (!totalBanner) return;
+    if (t === "pvrp_pvrd") {
+      const p = parseFloat(inpMtPvrp.value) || 0;
+      const d = parseFloat(inpMtPvrd.value) || 0;
+      totalBanner.style.display = "block";
+      totalBanner.textContent = `Total Retenues RG (Provisoire + Définitive) : ${(p + d).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${selDev.value}`;
+    } else {
+      totalBanner.style.display = "none";
+    }
+  };
+
+  const majPreview = (recalcDate = true) => {
+    const t = selType.value;
+    const needProv = (t === "provisoire" || t === "pvrp_pvrd");
+    const needDef = (t === "definitive" || t === "pvrp_pvrd");
+    if (boxPvrp) boxPvrp.style.display = needProv ? "block" : "none";
+    if (boxPvrd) boxPvrd.style.display = needDef ? "block" : "none";
+    if (needDef) {
+      const m = parseInt(inpMois.value, 10) || 0;
+      if (recalcDate && m > 0 && inpDateFact.value) {
+        inpDatePrev.value = calculerDatePrevisionnelleRgDefinitive(inpDateFact.value, m, "");
+      }
+      if (prevText) {
+        prevText.textContent = inpDatePrev.value
+          ? `📅 Facturation prévisionnelle RG Définitive : ${inpDatePrev.value}${m > 0 ? ` (${m} mois après le ${inpDateFact.value})` : ""} — Alerte rouge automatique à cette date.`
+          : "Saisissez la période de garantie (en mois) pour calculer automatiquement la date prévisionnelle.";
+      }
+    }
+    majTotal();
+  };
+
+  const appliquerPct = (targetInp, pctInp, pct) => {
+    const v = parseFloat(pct);
+    if (pctInp) pctInp.value = Number.isFinite(v) ? v : "";
+    if (mtHt > 0 && Number.isFinite(v) && v >= 0 && targetInp) {
+      targetInp.value = ((mtHt * v) / 100).toFixed(2);
+      majTotal();
+    }
+  };
+
+  document.getElementById("btnCfgPvrp5")?.addEventListener("click", () => appliquerPct(inpMtPvrp, inpPctPvrp, 5));
+  document.getElementById("btnCfgPvrp10")?.addEventListener("click", () => appliquerPct(inpMtPvrp, inpPctPvrp, 10));
+  inpPctPvrp?.addEventListener("input", () => appliquerPct(inpMtPvrp, null, inpPctPvrp.value));
+
+  document.getElementById("btnCfgPvrd5")?.addEventListener("click", () => appliquerPct(inpMtPvrd, inpPctPvrd, 5));
+  document.getElementById("btnCfgPvrd10")?.addEventListener("click", () => appliquerPct(inpMtPvrd, inpPctPvrd, 10));
+  inpPctPvrd?.addEventListener("input", () => appliquerPct(inpMtPvrd, null, inpPctPvrd.value));
+
+  inpMtPvrp?.addEventListener("input", majTotal);
+  inpMtPvrd?.addEventListener("input", majTotal);
+  selDev?.addEventListener("change", majTotal);
+  selType?.addEventListener("change", () => majPreview(true));
+  inpMois?.addEventListener("input", () => majPreview(true));
+  inpDateFact?.addEventListener("change", () => majPreview(true));
+  inpDatePrev?.addEventListener("change", () => majPreview(false));
+  document.getElementById("btnDelRgModal")?.addEventListener("click", async () => {
+    document.getElementById("modalConfigRgFacture")?.remove();
+    await window.supprimerRgFacture(f.id);
+  });
+  majPreview(false);
+
+  document.getElementById("formConfigRgFacture")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveCfgRg");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...'; }
+    try {
+      const t = selType.value;
+      const app = !!t;
+      const mtP = (t === "provisoire" || t === "pvrp_pvrd") ? (parseFloat(inpMtPvrp.value) || 0) : 0;
+      const mtD = (t === "definitive" || t === "pvrp_pvrd") ? (parseFloat(inpMtPvrd.value) || 0) : 0;
+      const mtTotalSave = Math.round((mtP + mtD) * 100) / 100;
+      const moisVal = (t === "definitive" || t === "pvrp_pvrd") ? (parseInt(inpMois.value, 10) || 0) : 0;
+      const dateFactSave = inpDateFact.value || f.date_facture || null;
+      const datePrevSave = (t === "definitive" || t === "pvrp_pvrd")
+        ? (inpDatePrev.value || calculerDatePrevisionnelleRgDefinitive(dateFactSave, moisVal, "") || null)
+        : (t === "provisoire" ? dateFactSave : null);
+      const updateObj = {
+        date_facture: dateFactSave,
+        rg_applicable: app,
+        rg_type: app ? t : null,
+        rg_montant: app ? mtTotalSave : 0,
+        rg_montant_pvrp: app ? mtP : 0,
+        rg_montant_pvrd: app ? mtD : 0,
+        rg_devise: selDev.value || f.devise || "DA",
+        rg_garantie_mois: moisVal,
+        rg_date_echeance: datePrevSave,
+        rg_recuperee: app ? !!f.rg_recuperee : false
+      };
+      const saved = await _sauvegarderFactureAvecFallbackColonnes(f.id, updateObj);
+      _setRgGarantieMoisLocal(f.id, moisVal);
+      _setRgSplitLocal(f.id, app ? mtP : 0, app ? mtD : 0);
+      if (saved) {
+        if (saved.rg_garantie_mois == null) saved.rg_garantie_mois = moisVal;
+        if (saved.rg_montant_pvrp == null) saved.rg_montant_pvrp = app ? mtP : 0;
+        if (saved.rg_montant_pvrd == null) saved.rg_montant_pvrd = app ? mtD : 0;
+      }
+      const idx = facturesListe.findIndex((x) => String(x.id) === String(f.id));
+      if (idx !== -1) facturesListe[idx] = saved;
+      document.getElementById("modalConfigRgFacture")?.remove();
+      showCmdSaving("success");
+      _rafraichirVuesApresModifFacture();
+    } catch (err) {
+      alert("Erreur lors de l'enregistrement de la Retenue de Garantie : " + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Enregistrer la RG'; }
+    }
+  });
+};
+
+// ============================================================
+// ⚡ MODAL RAPIDE : FACTURER LA RG PROVISOIRE / DÉFINITIVE D'UNE FACTURE PRINCIPALE
+// ============================================================
+window.ouvrirModalFacturerRgDepuisPrincipale = function(parentFactureId, phase = "pvrp") {
+  const roleNorm = currentUser ? normaliserRoleUtilisateur(currentUser.role, currentUser.username) : "";
+  if (roleNorm !== "direction" && roleNorm !== "admin" && roleNorm !== "logistique") {
+    alert("Action réservée à la Direction et à la Logistique.");
+    return;
+  }
+  const parent = (facturesListe || []).find((x) => String(x.id) === String(parentFactureId));
+  if (!parent) return;
+
+  const isAncien = estFactureAncienDossier(parent);
+  const commande = !isAncien ? (commandesListe || []).find((c) => String(c.id) === String(parent.commande_id)) : null;
+  const rgInfo = analyserStatutRgFacture(parent, facturesListe, commande);
+  const ph = (phase === "pvrp") ? "pvrp" : "pvrd";
+  const phLabel = ph === "pvrp" ? "RG Provisoire (PVRP)" : "RG Définitive (PVRD)";
+  const mtSugg = ph === "pvrp"
+    ? (rgInfo.pvrp.montant || parseFloat(parent.rg_montant) || "")
+    : (rgInfo.pvrd.montant || parseFloat(parent.rg_montant) || "");
+  const devSugg = parent.rg_devise || parent.devise || "DA";
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  ensureStccoAncienModalStyles();
+  document.getElementById("modalFacturerRgRapide")?.remove();
+
+  const html = `
+  <div id="modalFacturerRgRapide" class="stcco-modal-overlay" style="z-index:20145 !important;">
+    <div class="stcco-modal-card" style="width:620px !important;">
+      <div style="background:linear-gradient(135deg,#6d28d9,#4338ca);color:white;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-file-invoice-dollar" style="color:#fde047;"></i>
+          Facturer ${phLabel} — Facture ${escapeHtml(parent.numero_facture || "#" + parent.id)}
+        </div>
+        <button type="button" onclick="document.getElementById('modalFacturerRgRapide').remove()" style="background:rgba(255,255,255,0.2);border:none;color:white;font-size:20px;width:32px;height:32px;border-radius:50%;cursor:pointer;">&times;</button>
+      </div>
+      <form id="formFacturerRgRapide" class="stcco-modal-body">
+        <div style="background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;padding:10px 14px;font-size:12px;color:#4c1d95;">
+          <div><strong>Facture principale concernée :</strong> ${escapeHtml(parent.numero_facture || "-")} &nbsp;•&nbsp;
+            <strong>Montant :</strong> ${(parseFloat(parent.montant_ht) || 0).toLocaleString("fr-FR")} ${escapeHtml(parent.devise || "DA")} &nbsp;•&nbsp;
+            <strong>Date :</strong> ${escapeHtml(parent.date_facture || "-")}
+          </div>
+          <div style="margin-top:4px;font-size:11.5px;color:#166534;font-weight:700;">
+            <i class="fas fa-check-circle"></i> Une fois enregistrée, cette Facture RG se classera automatiquement sous la facture principale et l'alerte rouge disparaîtra.
+          </div>
+        </div>
+
+        <div class="stcco-form-grid">
+          <div class="stcco-field">
+            <label for="rgRapPhase">Nature de la Facture RG *</label>
+            <select id="rgRapPhase" style="font-weight:700 !important;">
+              <option value="pvrp" ${ph === "pvrp" ? "selected" : ""}>RG Provisoire (PVRP)</option>
+              <option value="pvrd" ${ph === "pvrd" ? "selected" : ""}>RG Définitive (PVRD)</option>
+            </select>
+          </div>
+          <div class="stcco-field">
+            <label for="rgRapNum">N° de la Facture RG *</label>
+            <input type="text" id="rgRapNum" required placeholder="Ex: 24/2026 ou RG-${escapeHtml(parent.numero_facture || "")}">
+          </div>
+          <div class="stcco-field">
+            <label for="rgRapMt">Montant Facture RG *</label>
+            <div class="stcco-input-group">
+              <input type="number" step="0.01" min="0.01" id="rgRapMt" required value="${mtSugg}" placeholder="0.00">
+              <select id="rgRapDev">
+                ${["DA", "€", "$"].map((dv) => `<option value="${dv}" ${devSugg === dv ? "selected" : ""}>${dv}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="stcco-field">
+            <label for="rgRapDateFact">Date de Facturation *</label>
+            <input type="date" id="rgRapDateFact" required value="${todayIso}">
+          </div>
+          <div class="stcco-field">
+            <label for="rgRapDateEch">Date d'Échéance</label>
+            <input type="date" id="rgRapDateEch" value="">
+          </div>
+          <div class="stcco-field">
+            <label for="rgRapEtat">État de Règlement</label>
+            <select id="rgRapEtat">
+              <option value="non regle">❌ Non réglé</option>
+              <option value="partiel">🟡 Partiel</option>
+              <option value="regle">✅ Réglé</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:8px;border-top:1px solid #e2e8f0;">
+          <button type="button" onclick="document.getElementById('modalFacturerRgRapide').remove()" style="padding:8px 16px;border-radius:8px;border:1px solid #cbd5e1;background:white;color:#475569;font-weight:700;cursor:pointer;">Annuler</button>
+          <button type="submit" id="btnSaveRgRapide" style="padding:8px 18px;border-radius:8px;border:none;background:linear-gradient(135deg,#6d28d9,#4338ca);color:white;font-weight:800;cursor:pointer;">
+            <i class="fas fa-plus-circle"></i> Enregistrer la Facture RG
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML("beforeend", html);
+
+  document.getElementById("formFacturerRgRapide")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveRgRapide");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enregistrement...'; }
+    try {
+      const dateFactVal = document.getElementById("rgRapDateFact").value || todayIso;
+      const insertObj = {
+        id: Date.now(),
+        commande_id: isAncien ? null : parent.commande_id,
+        est_ancien_dossier: isAncien,
+        ancien_dossier_ref: isAncien ? parent.ancien_dossier_ref : null,
+        ancien_division: isAncien ? parent.ancien_division : null,
+        ancien_client: isAncien ? parent.ancien_client : null,
+        ancien_charge_dossier: isAncien ? parent.ancien_charge_dossier : null,
+        ancien_ref_commande: isAncien ? parent.ancien_ref_commande : null,
+        ancien_annee_commande: isAncien ? parent.ancien_annee_commande : null,
+        ancien_montant_commande: isAncien ? parent.ancien_montant_commande : 0,
+        ancien_devise_commande: isAncien ? parent.ancien_devise_commande : null,
+        type_facture: "Facture RG",
+        phase_rg: document.getElementById("rgRapPhase").value || ph,
+        numero_facture: document.getElementById("rgRapNum").value.trim(),
+        montant_ht: parseFloat(document.getElementById("rgRapMt").value) || 0,
+        devise: document.getElementById("rgRapDev").value || devSugg,
+        date_facture: dateFactVal,
+        annee_facture: dateFactVal ? dateFactVal.substring(0, 4) : "2026",
+        date_echeance: document.getElementById("rgRapDateEch").value || null,
+        etat_reglement: document.getElementById("rgRapEtat").value || "non regle",
+        tva_incluse: true,
+        franchise_recuperee: false,
+        franchise_montant: 0,
+        rg_applicable: false,
+        facture_origine_numero: parent.numero_facture || null,
+        facture_origine_montant: parseFloat(parent.montant_ht) || 0,
+        facture_origine_devise: parent.devise || "DA",
+        facture_origine_date: parent.date_facture || null,
+        created_at: new Date().toISOString()
+      };
+      const saved = await _sauvegarderFactureAvecFallbackColonnes(null, insertObj);
+      facturesListe.push(saved);
+      document.getElementById("modalFacturerRgRapide")?.remove();
+      showCmdSaving("success");
+      _rafraichirVuesApresModifFacture();
+    } catch (err) {
+      alert("Erreur lors de la création de la Facture RG : " + (err.message || err));
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-plus-circle"></i> Enregistrer la Facture RG'; }
+    }
+  });
+};
+
 function afficherListeFactures() {
   const roleFactNorm = currentUser
     ? (typeof normaliserRoleUtilisateur === "function"
@@ -16062,12 +17372,30 @@ function afficherListeFactures() {
     const franchiseMtVal = !tvaIncluseVal
       ? (parseFloat(f.franchise_montant) > 0 ? parseFloat(f.franchise_montant) : (isFranchiseAutonome ? mtHtVal : Math.round(mtHtVal * 0.19)))
       : 0;
-    const rgApplicableVal = (f.rg_applicable === true || f.rg_applicable === "true" || f.rg_applicable === "oui") && (parseFloat(f.rg_montant) > 0);
-    let phaseRgVal = (f.phase_rg || "").toString().toLowerCase().trim();
-    if (!phaseRgVal && typeFacture === "Facture RG") {
-      const nl = (f.numero_facture || "").toLowerCase();
-      if (nl.includes("pvrp") || nl.includes("provisoire")) phaseRgVal = "pvrp";
-      else if (nl.includes("pvrd") || nl.includes("definit") || nl.includes("définit")) phaseRgVal = "pvrd";
+    const rgStatus = analyserStatutRgFacture(f, facturesVisibles, commande);
+    const rgApplicableVal = rgStatus.rgApplicable;
+    const phaseRgVal = determinerPhaseRgFacture(f);
+
+    // Enrichir infos facture concernée si Facture RG liée par N° ou commande
+    let origNumVal = f.facture_origine_numero || "";
+    let origMtVal = parseFloat(f.facture_origine_montant) || 0;
+    let origDevVal = f.facture_origine_devise || f.devise || "DA";
+    let origDateVal = f.facture_origine_date || "";
+    if (typeFacture === "Facture RG" && (!origMtVal || !origDateVal || !origNumVal)) {
+      const origNorm = normaliserNumFactureLien(origNumVal);
+      const factPrincTrouvee = facturesVisibles.find((x) => {
+        if (String(x.id) === String(f.id)) return false;
+        const tx = determinerTypeFactureNormalise(x);
+        if (tx === "Facture RG" || tx === "Franchise" || tx === "Facture TVA") return false;
+        if (origNorm) return normaliserNumFactureLien(x.numero_facture) === origNorm;
+        return f.commande_id != null && x.commande_id != null && String(x.commande_id) === String(f.commande_id);
+      });
+      if (factPrincTrouvee) {
+        if (!origNumVal) origNumVal = factPrincTrouvee.numero_facture || "";
+        if (!origMtVal) origMtVal = parseFloat(factPrincTrouvee.montant_ht) || 0;
+        if (!f.facture_origine_devise) origDevVal = factPrincTrouvee.devise || origDevVal;
+        if (!origDateVal) origDateVal = factPrincTrouvee.date_facture || "";
+      }
     }
 
     return {
@@ -16085,11 +17413,13 @@ function afficherListeFactures() {
       franchise_montant: franchiseMtVal,
       franchise_date_echeance: f.franchise_date_echeance || "",
       rg_applicable: rgApplicableVal,
-      rg_type: f.rg_type || "",
-      rg_montant: parseFloat(f.rg_montant) || 0,
-      rg_devise: f.rg_devise || f.devise || "DA",
-      rg_date_echeance: f.rg_date_echeance || "",
+      rg_type: rgStatus.rgType,
+      rg_montant: rgStatus.rgMontant,
+      rg_devise: rgStatus.rgDevise,
+      rg_garantie_mois: rgStatus.garantieMois,
+      rg_date_echeance: f.rg_date_echeance || rgStatus.pvrd.datePrevisionnelle || "",
       rg_recuperee: f.rg_recuperee === true || f.rg_recuperee === "true" || f.rg_recuperee === "oui",
+      rgStatus: rgStatus,
       annee_facture: anneeFacture,
       dossier_ref: isAncien ? (f.ancien_dossier_ref || "Ancien dossier") : (commande?.dossier_ref || dossier?.ref || "-"),
       division: isAncien ? (f.ancien_division || f.division || "À définir") : (dossier?.division || commande?.division || "À définir"),
@@ -16102,10 +17432,11 @@ function afficherListeFactures() {
       etat_reglement: f.etat_reglement || "non regle",
       date_echeance: f.date_echeance || "",
       date_facture: f.date_facture || "",
-      facture_origine_numero: f.facture_origine_numero || "",
-      facture_origine_montant: parseFloat(f.facture_origine_montant) || 0,
-      facture_origine_devise: f.facture_origine_devise || f.devise || "DA",
-      facture_origine_date: f.facture_origine_date || "",
+      facture_origine_numero: origNumVal,
+      facture_origine_montant: origMtVal,
+      facture_origine_devise: origDevVal,
+      facture_origine_date: origDateVal,
+      penalite: getPenaliteFacture(f),
       commande_id: f.commande_id,
     };
   });
@@ -16170,7 +17501,10 @@ function afficherListeFactures() {
           <span style="display:inline-block;width:12px;height:12px;background:#ef4444;border-radius:50%;"></span> Échéance dépassée & non réglée (Rouge)
         </span>
         <span style="display:inline-flex;align-items:center;gap:6px;background:#fee2e2;color:#991b1b;padding:3px 10px;border-radius:12px;border:1px solid #dc2626;">
-          <span style="display:inline-block;width:12px;height:12px;background:#dc2626;border-radius:50%;animation:blink 1.2s infinite;"></span> Franchise TVA à récupérer (Rouge jusqu'à récupération)
+          <span style="display:inline-block;width:12px;height:12px;background:#dc2626;border-radius:50%;animation:blink 1.2s infinite;"></span> Franchise TVA / RG à facturer (Rouge jusqu'à facturation / récupération)
+        </span>
+        <span style="display:inline-flex;align-items:center;gap:6px;background:#f5f3ff;color:#6d28d9;padding:3px 10px;border-radius:12px;border:1px solid #c4b5fd;">
+          <span style="display:inline-block;width:12px;height:12px;background:#7c3aed;border-radius:50%;"></span> ↳ Facture RG classée sous sa facture principale
         </span>
       </div>
 
@@ -16240,15 +17574,18 @@ function afficherListeFactures() {
 
       <!-- Tableau -->
       <div style="overflow:auto;flex:1;padding:0 24px 20px 24px;">
-        <table id="tableFacturesListe" style="width:100%;min-width:1580px;border-collapse:collapse;font-size:12px;margin-top:10px;">
+        <table id="tableFacturesListe" style="width:100%;min-width:2120px;border-collapse:collapse;font-size:12px;margin-top:10px;">
           <thead>
             <tr style="position:sticky;top:0;background:linear-gradient(135deg,#00529c,#003d75);color:white;z-index:10;">
               <th style="padding:10px 8px;text-align:center;white-space:nowrap;">Type</th>
-              <th style="padding:10px 8px;text-align:left;white-space:nowrap;">N° Facture / Réf liée</th>
+              <th style="padding:10px 8px;text-align:left;white-space:nowrap;">N° Facture</th>
+              <th style="padding:10px 8px;text-align:left;white-space:nowrap;min-width:175px;">Facture concernée (RG / Fr. / TVA)</th>
               <th style="padding:10px 8px;text-align:right;white-space:nowrap;">Montant</th>
               <th style="padding:10px 8px;text-align:center;white-space:nowrap;">Devise</th>
+              <th style="padding:10px 8px;text-align:center;white-space:nowrap;min-width:155px;">Pénalité</th>
               <th style="padding:10px 8px;text-align:center;white-space:nowrap;">TVA</th>
-              <th style="padding:10px 8px;text-align:center;white-space:nowrap;">Franchise TVA</th>
+              <th style="padding:10px 8px;text-align:center;white-space:nowrap;min-width:165px;">Franchise TVA</th>
+              <th style="padding:10px 8px;text-align:left;white-space:nowrap;min-width:255px;">Retenue RG (Provisoire / Définitive) & Dates</th>
               <th style="padding:10px 8px;text-align:center;white-space:nowrap;">Date / Année Fact.</th>
               <th style="padding:10px 8px;text-align:left;white-space:nowrap;">N° Dossier</th>
               <th style="padding:10px 8px;text-align:left;white-space:nowrap;">Division</th>
@@ -16320,7 +17657,7 @@ function afficherListeFactures() {
     tbody.innerHTML = "";
 
     if (filtrees.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="17" style="text-align:center;padding:40px;color:#6c757d;">
+      tbody.innerHTML = `<tr><td colspan="20" style="text-align:center;padding:40px;color:#6c757d;">
         <i class="fas fa-inbox" style="font-size:36px;color:#adb5bd;"></i>
         <p style="margin-top:10px;">Aucune facture trouvée</p>
       </td></tr>`;
@@ -16330,26 +17667,33 @@ function afficherListeFactures() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    filtrees.forEach((f) => {
+    // Regrouper chaque Facture RG directement sous sa facture principale (sinon classée par année et ordre)
+    const lignesOrdonnees = grouperFacturesAvecRgSousPrincipale(filtrees);
+
+    lignesOrdonnees.forEach(({ facture: f, estSousLigneRg, parentFacture }) => {
       const isRegle = (f.etat_reglement === "regle") || (f.is_franchise_autonome && f.franchise_recuperee);
-      let echeanceDate = f.date_echeance ? new Date(f.date_echeance) : null;
-      if (echeanceDate) echeanceDate.setHours(0, 0, 0, 0);
+      let echeanceDate = null;
+      if (f.date_echeance) {
+        const pe = String(f.date_echeance).slice(0, 10).split("-").map(Number);
+        echeanceDate = (pe.length === 3 && !pe.some(isNaN)) ? new Date(pe[0], pe[1] - 1, pe[2]) : new Date(f.date_echeance);
+        if (echeanceDate) echeanceDate.setHours(0, 0, 0, 0);
+      }
 
       let ligneBg = "";
       let borderLeft = "";
       let etatBadge = "";
 
       if (isRegle) {
-        ligneBg = "#dcfce7";
-        borderLeft = "5px solid #22c55e";
+        ligneBg = estSousLigneRg ? "#ecfdf5" : "#dcfce7";
+        borderLeft = estSousLigneRg ? "6px solid #7c3aed" : "5px solid #22c55e";
         etatBadge = `<span style="background:#22c55e;color:white;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;"><i class="fas fa-check-circle"></i> ${f.is_franchise_autonome ? "Récupérée / Réglée" : "Réglé"}</span>`;
       } else if (echeanceDate && echeanceDate < today) {
-        ligneBg = "#fee2e2";
-        borderLeft = "5px solid #ef4444";
+        ligneBg = estSousLigneRg ? "#fff1f2" : "#fee2e2";
+        borderLeft = estSousLigneRg ? "6px solid #7c3aed" : "5px solid #ef4444";
         etatBadge = '<span style="background:#ef4444;color:white;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;"><i class="fas fa-exclamation-triangle"></i> Échue (En retard)</span>';
       } else {
-        ligneBg = "#fef9c3";
-        borderLeft = "5px solid #eab308";
+        ligneBg = estSousLigneRg ? "#f5f3ff" : "#fef9c3";
+        borderLeft = estSousLigneRg ? "6px solid #7c3aed" : "5px solid #eab308";
         etatBadge = `<span style="background:#eab308;color:#713f12;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;"><i class="fas fa-clock"></i> ${f.etat_reglement === "partiel" ? "Partiel (En attente)" : "En attente échéance"}</span>`;
       }
 
@@ -16358,8 +17702,8 @@ function afficherListeFactures() {
       if (f.type_facture === "Facture d'avance") {
         typeBadge = '<span style="background:#0284c7;color:white;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap;">Avance</span>';
       } else if (f.type_facture === "Facture RG") {
-        const rgPhaseLbl = f.phase_rg === "pvrp" ? "RG Provisoire (PVRP)" : (f.phase_rg === "pvrd" ? "RG Définitive (PVRD)" : "RG");
-        typeBadge = `<span style="background:#7c3aed;color:white;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap;">${rgPhaseLbl}</span>`;
+        const rgPhaseLbl = f.phase_rg === "pvrp" ? "RG Provisoire (PVRP)" : (f.phase_rg === "pvrd" ? "RG Définitive (PVRD)" : "Facture RG");
+        typeBadge = `${estSousLigneRg ? '<span style="color:#7c3aed;font-weight:900;margin-right:3px;">↳</span>' : ''}<span style="background:#7c3aed;color:white;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap;">${rgPhaseLbl}</span>`;
       } else if (f.type_facture === "Franchise") {
         typeBadge = '<span style="background:#d97706;color:white;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap;"><i class="fas fa-certificate"></i> Franchise</span>';
       } else if (f.type_facture === "Facture TVA") {
@@ -16383,9 +17727,15 @@ function afficherListeFactures() {
         ? `<div style="font-size:10px;font-weight:700;color:#92400e;margin-top:2px;white-space:nowrap;">${f.franchise_montant.toLocaleString("fr-FR")} ${escapeHtml(f.devise)}${f.franchise_date_echeance ? ` • Éch. ${escapeHtml(f.franchise_date_echeance)}` : ""}</div>`
         : "";
 
+      const btnEditFranchise = peutEditerFacture
+        ? `<button onclick="window.ouvrirModalFranchiseDirecte(${f.id})" title="Modifier franchise (montant / échéance / statut)" style="background:#f8fafc;border:1px solid #cbd5e1;color:#475569;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;"><i class="fas fa-pen"></i></button>${!f.is_franchise_autonome ? `<button onclick="window.supprimerFranchiseFacture(${f.id})" title="Supprimer la franchise de cette facture" style="background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;"><i class="fas fa-trash"></i></button>` : ""}`
+        : "";
+
       let franchiseBadge = "";
       if (f.tva_incluse && !f.is_franchise_autonome) {
-        franchiseBadge = '<span style="color:#94a3b8;font-size:11px;">-</span>';
+        franchiseBadge = peutEditerFacture && !f.is_facture_tva_type
+          ? `<button onclick="window.ouvrirModalFranchiseDirecte(${f.id})" style="background:#fffbeb;color:#b45309;border:1px dashed #f59e0b;border-radius:10px;padding:3px 8px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Ajouter une franchise TVA (récupérée ou non récupérée) directement ici"><i class="fas fa-plus"></i> Franchise</button>`
+          : '<span style="color:#94a3b8;font-size:11px;">-</span>';
       } else if (f.franchise_recuperee) {
         franchiseBadge = `
           <div>
@@ -16396,6 +17746,7 @@ function afficherListeFactures() {
               <button onclick="window.updateFactureFranchise(${f.id}, false)" title="Marquer non récupérée" style="background:transparent; border:none; cursor:pointer; color:#64748b; font-size:10px; padding:1px 3px;">
                 <i class="fas fa-undo"></i>
               </button>
+              ${btnEditFranchise}
             </div>
             ${franchiseMtSub}
           </div>`;
@@ -16409,6 +17760,7 @@ function afficherListeFactures() {
               <button onclick="window.updateFactureFranchise(${f.id}, true)" class="btn-sm" style="background:#16a34a; color:white; border:none; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer;" title="Valider la récupération de la franchise">
                 <i class="fas fa-check"></i>
               </button>
+              ${btnEditFranchise}
             </div>
             ${franchiseMtSub}
           </div>`;
@@ -16418,29 +17770,98 @@ function afficherListeFactures() {
         ? `<div style="margin-top:3px;"><span style="background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;padding:1px 6px;border-radius:10px;font-size:9.5px;font-weight:800;white-space:nowrap;">📂 Ancien dossier</span></div>`
         : "";
 
-      const rgTypeLibelle = f.rg_type === "provisoire"
-        ? "RG Provisoire (PVRP)"
-        : (f.rg_type === "definitive" ? "RG Définitive (PVRD)" : (f.rg_type === "pvrp_pvrd" ? "RG Provisoire + Définitive" : "Retenue RG"));
-      const rgRattacheeHtml = (f.rg_applicable && f.rg_montant > 0)
-        ? `<div style="font-size:10px;font-weight:600;color:${f.rg_recuperee ? '#166534' : '#6b21a8'};background:${f.rg_recuperee ? '#dcfce7' : '#f3e8ff'};border:1px solid ${f.rg_recuperee ? '#86efac' : '#d8b4fe'};border-radius:6px;padding:3px 6px;margin-top:4px;line-height:1.35;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <span><i class="fas fa-lock"></i> <strong>${rgTypeLibelle}</strong> : ${f.rg_montant.toLocaleString("fr-FR")} ${escapeHtml(f.rg_devise)}</span>
-              ${peutEditerFacture ? (f.rg_recuperee
-                ? `<button onclick="window.updateFactureAncienRG(${f.id}, false)" style="background:transparent;border:none;color:#475569;cursor:pointer;font-size:10px;padding:0 2px;" title="Remettre RG à récupérer"><i class="fas fa-undo"></i></button>`
-                : `<button onclick="window.updateFactureAncienRG(${f.id}, true)" style="background:#16a34a;color:white;border:none;border-radius:4px;padding:1px 5px;font-size:9.5px;cursor:pointer;font-weight:700;" title="Marquer RG récupérée / facturée"><i class="fas fa-check"></i></button>`) : ""}
-            </div>
-            ${f.rg_date_echeance ? `<div>Éch. RG : <strong>${escapeHtml(f.rg_date_echeance)}</strong> • ${f.rg_recuperee ? "✅ Récupérée" : "⚠️ À récupérer"}</div>` : `<div>${f.rg_recuperee ? "✅ Récupérée" : "⚠️ À récupérer"}</div>`}
-          </div>`
-        : "";
+      // Colonne dédiée : Facture concernée (spécialement pour Factures RG, Franchises & Factures TVA)
+      const origNumDisplay = f.facture_origine_numero || (parentFacture ? parentFacture.numero_facture : "");
+      const origMtDisplay = f.facture_origine_montant > 0 ? f.facture_origine_montant : (parentFacture ? parentFacture.montant_ht : 0);
+      const origDevDisplay = f.facture_origine_devise || (parentFacture ? parentFacture.devise : f.devise);
+      const origDateDisplay = f.facture_origine_date || (parentFacture ? parentFacture.date_facture : "");
+      const hasOrigineInfo = !!(origNumDisplay || origMtDisplay > 0 || origDateDisplay);
+      let factureConcerneeCellHtml = '<span style="color:#94a3b8;font-size:11px;">-</span>';
+      if (hasOrigineInfo) {
+        const isRgRow = (f.type_facture === "Facture RG");
+        const boxBg = isRgRow ? "#f5f3ff" : (f.is_facture_tva_type ? "#f0fdfa" : "#fffbeb");
+        const boxBd = isRgRow ? "#c4b5fd" : (f.is_facture_tva_type ? "#99f6e4" : "#fde68a");
+        const boxCol = isRgRow ? "#5b21b6" : (f.is_facture_tva_type ? "#0f766e" : "#92400e");
+        factureConcerneeCellHtml = `
+          <div style="font-size:10.5px;font-weight:600;color:${boxCol};background:${boxBg};border:1px solid ${boxBd};border-radius:7px;padding:4px 7px;line-height:1.35;">
+            <div><i class="fas fa-link"></i> Fact. <strong>${escapeHtml(origNumDisplay || "-")}</strong></div>
+            ${origMtDisplay > 0 ? `<div>Mt : <strong>${origMtDisplay.toLocaleString("fr-FR")} ${escapeHtml(origDevDisplay)}</strong></div>` : ""}
+            ${origDateDisplay ? `<div>Du <strong>${escapeHtml(origDateDisplay)}</strong></div>` : ""}
+          </div>`;
+      } else if (f.type_facture === "Facture RG") {
+        factureConcerneeCellHtml = `<span style="font-size:10px;color:#b45309;font-style:italic;">Non rattachée</span>`;
+      }
 
-      const hasOrigineInfo = !!(f.facture_origine_numero || f.facture_origine_montant > 0 || f.facture_origine_date);
-      const origineInfoHtml = hasOrigineInfo
-        ? `<div style="font-size:10px;font-weight:600;color:${f.is_facture_tva_type ? '#0f766e' : '#92400e'};background:${f.is_facture_tva_type ? '#f0fdfa' : '#fffbeb'};border:1px solid ${f.is_facture_tva_type ? '#99f6e4' : '#fde68a'};border-radius:6px;padding:3px 6px;margin-top:4px;line-height:1.35;">
-            <i class="fas fa-link"></i> Fact. concernée : <strong>${escapeHtml(f.facture_origine_numero || "-")}</strong>
-            ${f.facture_origine_montant > 0 ? `<br>Mt fact. : <strong>${f.facture_origine_montant.toLocaleString("fr-FR")} ${escapeHtml(f.facture_origine_devise || f.devise)}</strong>` : ""}
-            ${f.facture_origine_date ? `${f.facture_origine_montant > 0 ? " • " : "<br>"}Fact. du <strong>${escapeHtml(f.facture_origine_date)}</strong>` : ""}
-          </div>`
-        : "";
+      // Colonne dédiée : Retenue RG (Provisoire / Définitive) & Dates prévisionnelles (pour TOUTES les factures principales)
+      const estPrincipaleRow = (f.type_facture === "Facture" || f.type_facture === "Facture Standard" || f.type_facture === "Facture d'avance");
+      let rgColCellHtml = '<span style="color:#94a3b8;font-size:11px;">-</span>';
+      if (f.type_facture === "Facture RG") {
+        const phTxt = f.phase_rg === "pvrp" ? "RG Provisoire facturée" : (f.phase_rg === "pvrd" ? "RG Définitive facturée" : "Facture RG émise");
+        rgColCellHtml = `<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:3px 8px;border-radius:10px;font-size:10px;font-weight:800;white-space:nowrap;"><i class="fas fa-check-circle"></i> ${phTxt}</span>`;
+      } else if (estPrincipaleRow) {
+        const st = f.rgStatus || analyserStatutRgFacture(f, facturesVisibles);
+        if (!st.rgApplicable) {
+          rgColCellHtml = peutEditerFacture
+            ? `<button onclick="window.ouvrirModalConfigRgFacture(${f.id})" style="background:#f5f3ff;color:#6d28d9;border:1px dashed #a78bfa;border-radius:10px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Configurer une Retenue de Garantie (Provisoire, Définitive ou les deux)"><i class="fas fa-plus"></i> Retenue RG</button>`
+            : '<span style="color:#94a3b8;font-size:11px;">Aucune</span>';
+        } else {
+          const blocsRg = [];
+          const titreRg = st.rgType === "provisoire"
+            ? "Provisoire (PVRP)"
+            : (st.rgType === "definitive" ? "Définitive (PVRD)" : "Provisoire + Définitive");
+          const headerRg = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+              <span style="font-size:10px;font-weight:800;color:#4c1d95;"><i class="fas fa-shield-alt"></i> ${titreRg}${st.rgMontant > 0 ? ` • ${st.rgMontant.toLocaleString("fr-FR")} ${escapeHtml(st.rgDevise)}` : ""}</span>
+              ${peutEditerFacture ? `<div style="display:inline-flex;gap:3px;align-items:center;"><button onclick="window.ouvrirModalConfigRgFacture(${f.id})" style="background:#ffffff;border:1px solid #c4b5fd;color:#6d28d9;border-radius:5px;padding:1px 5px;font-size:9.5px;font-weight:700;cursor:pointer;" title="Modifier la configuration RG / montants / garantie"><i class="fas fa-pen"></i></button><button onclick="window.supprimerRgFacture(${f.id})" style="background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:5px;padding:1px 5px;font-size:9.5px;font-weight:700;cursor:pointer;" title="Supprimer la retenue de garantie"><i class="fas fa-trash"></i></button></div>` : ""}
+            </div>`;
+
+          const mtPvrpTxt = st.pvrp.montant > 0 ? ` • <strong>${st.pvrp.montant.toLocaleString("fr-FR")} ${escapeHtml(st.rgDevise)}</strong>` : "";
+          const mtPvrdTxt = st.pvrd.montant > 0 ? ` • <strong>${st.pvrd.montant.toLocaleString("fr-FR")} ${escapeHtml(st.rgDevise)}</strong>` : "";
+
+          if (st.pvrp.required) {
+            if (st.pvrp.facturee) {
+              const refP = st.pvrp.factureLiee ? ` (${escapeHtml(st.pvrp.factureLiee.numero_facture)})` : "";
+              blocsRg.push(`<div style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:6px;padding:3px 6px;font-size:10px;font-weight:800;margin-top:3px;"><i class="fas fa-check-circle"></i> Provisoire : Facturée${refP}${mtPvrpTxt}</div>`);
+            } else {
+              blocsRg.push(`
+                <div style="background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:4px 6px;font-size:10px;font-weight:800;margin-top:3px;box-shadow:0 0 6px rgba(239,68,68,0.28);">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
+                    <span style="animation:blink 1.2s infinite;">🔴 Provisoire : À facturer !</span>
+                    ${peutEditerFacture ? `<button onclick="window.ouvrirModalFacturerRgDepuisPrincipale(${f.id}, 'pvrp')" style="background:#dc2626;color:white;border:none;border-radius:4px;padding:2px 6px;font-size:9.5px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Créer la Facture RG Provisoire"><i class="fas fa-plus"></i> Facturer</button>` : ""}
+                  </div>
+                  <div style="font-size:9.5px;font-weight:600;color:#7f1d1d;margin-top:2px;">Fact. princ. : ${escapeHtml(st.pvrp.dateAttendue || "-")}${mtPvrpTxt}</div>
+                </div>`);
+            }
+          }
+
+          if (st.pvrd.required) {
+            if (st.pvrd.facturee) {
+              const refD = st.pvrd.factureLiee ? ` (${escapeHtml(st.pvrd.factureLiee.numero_facture)})` : "";
+              blocsRg.push(`<div style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:6px;padding:3px 6px;font-size:10px;font-weight:800;margin-top:3px;"><i class="fas fa-check-circle"></i> Définitive : Facturée${refD}${mtPvrdTxt}</div>`);
+            } else if (st.pvrd.alerteRouge) {
+              blocsRg.push(`
+                <div style="background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:4px 6px;font-size:10px;font-weight:800;margin-top:3px;box-shadow:0 0 6px rgba(239,68,68,0.28);">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
+                    <span style="animation:blink 1.2s infinite;">🔴 Définitive : À facturer !</span>
+                    ${peutEditerFacture ? `<button onclick="window.ouvrirModalFacturerRgDepuisPrincipale(${f.id}, 'pvrd')" style="background:#dc2626;color:white;border:none;border-radius:4px;padding:2px 6px;font-size:9.5px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Créer la Facture RG Définitive"><i class="fas fa-plus"></i> Facturer</button>` : ""}
+                  </div>
+                  <div style="font-size:9.5px;font-weight:600;color:#7f1d1d;margin-top:2px;">Prév. : <strong>${escapeHtml(st.pvrd.datePrevisionnelle)}</strong>${st.pvrd.garantieMois > 0 ? ` (${st.pvrd.garantieMois} mois)` : ""}${mtPvrdTxt}</div>
+                </div>`);
+            } else {
+              blocsRg.push(`
+                <div style="background:#f5f3ff;color:#5b21b6;border:1px solid #c4b5fd;border-radius:6px;padding:4px 6px;font-size:10px;font-weight:700;margin-top:3px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
+                    <span>⏳ Définitive : ${st.pvrd.datePrevisionnelle ? escapeHtml(st.pvrd.datePrevisionnelle) : "Période à saisir"}</span>
+                    ${peutEditerFacture ? `<button onclick="window.ouvrirModalFacturerRgDepuisPrincipale(${f.id}, 'pvrd')" style="background:#7c3aed;color:white;border:none;border-radius:4px;padding:2px 6px;font-size:9.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Facturer la RG Définitive"><i class="fas fa-plus"></i> Facturer</button>` : ""}
+                  </div>
+                  <div style="font-size:9.5px;font-weight:600;color:#6d28d9;margin-top:2px;">${st.pvrd.garantieMois > 0 ? `Garantie : ${st.pvrd.garantieMois} mois` : "Cliquez ✏️ pour définir les mois"}${mtPvrdTxt}</div>
+                </div>`);
+            }
+          }
+
+          rgColCellHtml = `<div style="min-width:235px;">${headerRg}${blocsRg.join("")}</div>`;
+        }
+      }
 
       // Sélecteur rapide d'état règlement (propre sous le badge État)
       const selectEtatHtml = peutEditerFacture
@@ -16472,20 +17893,34 @@ function afficherListeFactures() {
       tr.style.background = ligneBg;
       tr.style.borderLeft = borderLeft;
       tr.style.borderBottom = "1px solid #cbd5e1";
+      if (estSousLigneRg) tr.style.borderTop = "1px dashed #a78bfa";
       tr.innerHTML = `
         <td style="padding:9px 8px;text-align:center;">${typeBadge}${ancienBadgeHtml}</td>
-        <td style="padding:9px 8px;font-weight:700;color:#00529c;min-width:150px;">
-          <div>${escapeHtml(f.numero_facture)}</div>
-          ${origineInfoHtml}
-          ${rgRattacheeHtml}
+        <td style="padding:9px 8px;font-weight:700;color:${estSousLigneRg ? '#6d28d9' : '#00529c'};min-width:125px;${estSousLigneRg ? 'padding-left:20px;' : ''}">
+          <div>${estSousLigneRg ? '<span style="color:#7c3aed;font-weight:900;margin-right:4px;">└──</span>' : ''}${escapeHtml(f.numero_facture)}</div>
         </td>
+        <td style="padding:9px 8px;min-width:170px;">${factureConcerneeCellHtml}</td>
         <td style="padding:9px 8px;text-align:right;font-weight:700;white-space:nowrap;">
           ${f.montant_ht.toLocaleString("fr-FR")}
           ${f.is_franchise_autonome ? '<div style="font-size:9.5px;color:#b45309;font-weight:700;">Mt Franchise</div>' : (f.is_facture_tva_type ? '<div style="font-size:9.5px;color:#0f766e;font-weight:700;">Mt TVA</div>' : '')}
         </td>
         <td style="padding:9px 8px;text-align:center;font-weight:600;">${escapeHtml(f.devise)}</td>
+        <td style="padding:9px 8px;text-align:center;${(f.penalite && f.penalite.montant > 0) ? 'background:#fee2e2;border:1.5px solid #ef4444;color:#991b1b;' : ''}">
+          ${(f.penalite && f.penalite.montant > 0)
+            ? `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+                 <div style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
+                   <span style="font-weight:900;color:#b91c1c;font-size:12px;">- ${f.penalite.montant.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${escapeHtml(f.penalite.devise || f.devise)}</span>
+                   ${peutEditerFacture ? `<button onclick="window.ouvrirModalPenaliteFacture(${f.id})" title="Modifier la pénalité" style="background:#ffffff;border:1px solid #fca5a5;color:#991b1b;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;"><i class="fas fa-pen"></i></button><button onclick="window.supprimerPenaliteFacture(${f.id})" title="Supprimer la pénalité" style="background:#dc2626;border:none;color:white;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;"><i class="fas fa-trash"></i></button>` : ""}
+                 </div>
+                 ${f.penalite.pct > 0 ? `<span style="background:#dc2626;color:white;padding:1px 6px;border-radius:10px;font-size:9.5px;font-weight:800;">-${f.penalite.pct} %</span>` : ""}
+               </div>`
+            : (peutEditerFacture
+                ? `<button onclick="window.ouvrirModalPenaliteFacture(${f.id})" style="background:#fef2f2;color:#b91c1c;border:1px dashed #f87171;border-radius:10px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Ajouter une pénalité (% ou montant direct)"><i class="fas fa-plus"></i> Pénalité</button>`
+                : '<span style="color:#94a3b8;font-size:11px;">-</span>')}
+        </td>
         <td style="padding:9px 8px;text-align:center;">${tvaBadge}</td>
         <td style="padding:9px 8px;text-align:center;">${franchiseBadge}</td>
+        <td style="padding:9px 8px;">${rgColCellHtml}</td>
         <td style="padding:9px 8px;text-align:center;">${dateFactCellHtml}</td>
         <td style="padding:9px 8px;font-weight:600;white-space:nowrap;">${escapeHtml(f.dossier_ref)}</td>
         <td style="padding:9px 8px;white-space:nowrap;">${escapeHtml(f.division)}</td>
@@ -16495,7 +17930,16 @@ function afficherListeFactures() {
         <td style="padding:9px 8px;text-align:center;">${escapeHtml(f.annee_commande)}</td>
         <td style="padding:9px 8px;text-align:right;white-space:nowrap;">${f.montant_commande > 0 ? `${f.montant_commande.toLocaleString("fr-FR")} ${escapeHtml(f.devise_commande)}` : "-"}</td>
         <td style="padding:9px 8px;text-align:center;">${etatBadge}${selectEtatHtml}</td>
-        <td style="padding:9px 8px;text-align:center;font-weight:600;white-space:nowrap;">${escapeHtml(f.date_echeance || "-")}</td>
+        <td style="padding:9px 8px;text-align:center;font-weight:600;white-space:nowrap;">
+          ${f.date_echeance
+            ? `<div style="display:inline-flex;align-items:center;gap:4px;">
+                 <span style="font-weight:800;color:${isRegle ? '#166534' : ((echeanceDate && echeanceDate < today) ? '#b91c1c' : '#854d0e')};">${escapeHtml(f.date_echeance)}</span>
+                 ${peutEditerFacture ? `<button onclick="window.ouvrirModalEcheanceFacture(${f.id})" title="Modifier date ou délai d'échéance" style="background:#f8fafc;border:1px solid #cbd5e1;color:#475569;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;"><i class="fas fa-pen"></i></button><button onclick="window.supprimerEcheanceFacture(${f.id})" title="Supprimer l'échéance" style="background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;"><i class="fas fa-trash"></i></button>` : ""}
+               </div>`
+            : (peutEditerFacture
+                ? `<button onclick="window.ouvrirModalEcheanceFacture(${f.id})" style="background:#f0f9ff;color:#0369a1;border:1px dashed #38bdf8;border-radius:10px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;" title="Ajouter une date d'échéance ou un délai en jours"><i class="fas fa-plus"></i> Échéance</button>`
+                : '<span style="color:#94a3b8;">-</span>')}
+        </td>
         <td style="padding:9px 8px;text-align:center;">${actionsColHtml}</td>
       `;
       tbody.appendChild(tr);
@@ -16520,6 +17964,8 @@ function afficherListeFactures() {
       "N° Facture": f.numero_facture,
       "Montant": f.montant_ht,
       "Devise": f.devise,
+      "Pénalité (%)": (f.penalite && f.penalite.pct > 0) ? -f.penalite.pct : "",
+      "Montant Pénalité": (f.penalite && f.penalite.montant > 0) ? -f.penalite.montant : "",
       "Facture concernée (N°)": f.facture_origine_numero || "-",
       "Montant facture concernée": f.facture_origine_montant > 0 ? f.facture_origine_montant : "",
       "Devise facture concernée": f.facture_origine_montant > 0 ? (f.facture_origine_devise || f.devise) : "",
@@ -16531,8 +17977,10 @@ function afficherListeFactures() {
       "Échéance Franchise": f.franchise_date_echeance || "-",
       "Retenue RG rattachée": f.rg_applicable ? (f.rg_type === "provisoire" ? "Provisoire (PVRP)" : (f.rg_type === "definitive" ? "Définitive (PVRD)" : "PVRP + PVRD")) : "Non",
       "Montant RG": f.rg_applicable ? f.rg_montant : "",
-      "Échéance RG": f.rg_applicable ? (f.rg_date_echeance || "-") : "-",
-      "Statut RG": f.rg_applicable ? (f.rg_recuperee ? "Récupérée" : "À récupérer") : "-",
+      "Période Garantie RG (mois)": f.rg_applicable && f.rg_garantie_mois > 0 ? f.rg_garantie_mois : "",
+      "Statut RG Provisoire": f.rgStatus?.pvrp?.required ? (f.rgStatus.pvrp.facturee ? "Facturée" : "À facturer") : "-",
+      "Date Prév. RG Définitive": f.rgStatus?.pvrd?.required ? (f.rgStatus.pvrd.datePrevisionnelle || "-") : "-",
+      "Statut RG Définitive": f.rgStatus?.pvrd?.required ? (f.rgStatus.pvrd.facturee ? "Facturée" : (f.rgStatus.pvrd.alerteRouge ? "À facturer (Échue)" : "En attente garantie")) : "-",
       "Date facture": f.date_facture || "-",
       "Année facture": f.annee_facture,
       "N° Dossier": f.dossier_ref,
@@ -16583,7 +18031,7 @@ function ensureStccoAncienModalStyles() {
       height: 100vh !important;
       background: rgba(15, 23, 42, 0.82) !important;
       backdrop-filter: blur(4px) !important;
-      z-index: 10025 !important;
+      z-index: 20120 !important;
       display: flex !important;
       align-items: center !important;
       justify-content: center !important;
@@ -16812,9 +18260,14 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
 
   const valRgApplicable = !!(existante && (existante.rg_applicable === true || existante.rg_applicable === "true" || existante.rg_applicable === "oui") && parseFloat(existante.rg_montant) > 0);
   const valRgType = valRgApplicable ? (existante.rg_type || "definitive") : "";
-  const valRgMt = valRgApplicable ? existante.rg_montant : "";
+  const valRgSplit = existante ? getRgMontantsSepares(existante, valRgType === "provisoire" || valRgType === "pvrp_pvrd", valRgType === "definitive" || valRgType === "pvrp_pvrd") : { pvrp: 0, pvrd: 0, total: 0 };
+  const valRgMt = valRgApplicable ? (valRgSplit.total || existante.rg_montant || "") : "";
+  const valRgMtPvrp = (valRgApplicable && valRgSplit.pvrp > 0) ? valRgSplit.pvrp : "";
+  const valRgMtPvrd = (valRgApplicable && valRgSplit.pvrd > 0) ? valRgSplit.pvrd : "";
+  const valDelaiEch = existante?.delai_echeance_jours > 0 ? existante.delai_echeance_jours : "";
   const valRgDev = existante?.rg_devise || valDevise || "DA";
-  const valRgDateEch = existante?.rg_date_echeance || "";
+  const valRgMois = existante ? (getRgGarantieMoisFacture(existante) || "") : "";
+  const valRgDateEch = existante?.rg_date_echeance || calculerDatePrevisionnelleRgDefinitive(valDateFact, valRgMois, "");
   const valRgRecup = !!(existante && (existante.rg_recuperee === true || existante.rg_recuperee === "true" || existante.rg_recuperee === "oui"));
 
   const valOrigNum = existante?.facture_origine_numero || "";
@@ -16930,7 +18383,7 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
           <!-- BLOC CONDITIONNEL : NATURE DE LA FACTURE RG (PROVISOIRE PVRP / DÉFINITIVE PVRD) -->
           <div id="ancFactPhaseRgBlock" style="display:${valType === "Facture RG" ? "block" : "none"};margin-top:14px;background:#f5f3ff;border:1.5px solid #8b5cf6;border-radius:10px;padding:12px 15px;">
             <div class="stcco-section-title" style="color:#6d28d9;margin-bottom:10px !important;">
-              <i class="fas fa-lock"></i> Nature de la Retenue de Garantie (Facture RG)
+              <i class="fas fa-lock"></i> Nature de la Facture RG & Facture principale concernée
             </div>
             <div class="stcco-form-grid">
               <div class="stcco-field">
@@ -16941,8 +18394,19 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
                 </select>
               </div>
               <div class="stcco-field">
-                <label for="ancFactRgOrigNum">N° Facture concernée (optionnel)</label>
-                <input type="text" id="ancFactRgOrigNum" value="${valType === "Facture RG" ? escapeHtml(valOrigNum) : ""}" placeholder="Ex: 12/2025">
+                <label for="ancFactRgOrigNum">N° Facture principale concernée</label>
+                <input type="text" id="ancFactRgOrigNum" list="datalistFacturesPrincipalesRG" value="${valType === "Facture RG" ? escapeHtml(valOrigNum) : ""}" placeholder="Ex: 12/2026 (se classe dessous)">
+                <datalist id="datalistFacturesPrincipalesRG">
+                  ${(facturesListe || []).filter((x) => { const tx = determinerTypeFactureNormalise(x); return tx !== "Facture RG" && tx !== "Franchise" && tx !== "Facture TVA" && x.numero_facture; }).map((x) => `<option value="${escapeHtml(x.numero_facture)}">${escapeHtml(x.numero_facture)} — ${(parseFloat(x.montant_ht)||0).toLocaleString("fr-FR")} ${escapeHtml(x.devise || "DA")}</option>`).join("")}
+                </datalist>
+              </div>
+              <div class="stcco-field">
+                <label for="ancFactRgOrigMt">Montant Facture concernée</label>
+                <input type="number" step="0.01" min="0" id="ancFactRgOrigMt" value="${valType === "Facture RG" ? valOrigMt : ""}" placeholder="Auto si facture existante">
+              </div>
+              <div class="stcco-field">
+                <label for="ancFactRgOrigDate">Date Facture concernée</label>
+                <input type="date" id="ancFactRgOrigDate" value="${valType === "Facture RG" ? valOrigDate : ""}">
               </div>
             </div>
           </div>
@@ -16983,8 +18447,11 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
               <input type="text" id="ancFactAnnee" value="${escapeHtml(valAnneeFact)}" placeholder="2026">
             </div>
             <div class="stcco-field">
-              <label for="ancFactEcheance">Date d'Échéance</label>
-              <input type="date" id="ancFactEcheance" value="${valEcheance}">
+              <label for="ancFactEcheance">Date d'Échéance (ou Délai en jours)</label>
+              <div class="stcco-input-group">
+                <input type="date" id="ancFactEcheance" value="${valEcheance}">
+                <input type="number" min="0" max="1825" id="ancFactDelaiJours" value="${valDelaiEch}" placeholder="+j" title="Délai en jours (calcule automatiquement la date d'échéance)" style="flex:0 0 74px !important;width:74px !important;">
+              </div>
             </div>
             <div class="stcco-field">
               <label for="ancFactEtat">État Règlement</label>
@@ -17064,7 +18531,8 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
             </div>
 
             <div id="ancFactRgDetailsBlock" style="display:${valRgType ? "block" : "none"};margin-top:12px;background:#ffffff;border:1px solid #d8b4fe;border-radius:10px;padding:12px 14px;">
-              <div class="stcco-form-grid-3">
+              <!-- Mode 1 montant (Provisoire seule ou Définitive seule) -->
+              <div id="ancFactRgSingleWrap" class="stcco-form-grid" style="margin-bottom:10px;display:${valRgType === "pvrp_pvrd" ? "none" : "grid"};">
                 <div class="stcco-field">
                   <label for="ancFactRgMt">Montant Retenue de Garantie *</label>
                   <div class="stcco-input-group">
@@ -17075,11 +18543,45 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
                   </div>
                 </div>
                 <div class="stcco-field">
-                  <label for="ancFactRgDateEch">Date de libération / Échéance RG</label>
+                  <label for="ancFactRgPctLibre">Pourcentage libre (% sur HT)</label>
+                  <input type="number" step="0.1" min="0" max="100" id="ancFactRgPctLibre" placeholder="Ex: 5 ou 10">
+                </div>
+              </div>
+
+              <!-- Mode 2 montants séparés (Les deux : PVRP + PVRD) -->
+              <div id="ancFactRgSplitWrap" style="display:${valRgType === "pvrp_pvrd" ? "block" : "none"};margin-bottom:10px;">
+                <div class="stcco-form-grid">
+                  <div class="stcco-field" style="background:#fef2f2;padding:9px 11px;border-radius:8px;border:1px solid #fca5a5;">
+                    <label for="ancFactRgMtPvrp" style="color:#991b1b;">Montant RG Provisoire (PVRP) *</label>
+                    <input type="number" step="0.01" min="0" id="ancFactRgMtPvrp" value="${valRgMtPvrp}" placeholder="0.00">
+                    <div style="display:flex;gap:5px;margin-top:5px;align-items:center;">
+                      <button type="button" id="btnAncPvrp5" style="padding:3px 8px;border-radius:5px;border:1px solid #f87171;background:white;color:#b91c1c;font-weight:800;font-size:11px;cursor:pointer;">5%</button>
+                      <button type="button" id="btnAncPvrp10" style="padding:3px 8px;border-radius:5px;border:1px solid #f87171;background:white;color:#b91c1c;font-weight:800;font-size:11px;cursor:pointer;">10%</button>
+                      <input type="number" step="0.1" min="0" max="100" id="ancFactRgPctPvrp" placeholder="% libre" style="width:78px !important;height:28px !important;">
+                    </div>
+                  </div>
+                  <div class="stcco-field" style="background:#fffbeb;padding:9px 11px;border-radius:8px;border:1px solid #fcd34d;">
+                    <label for="ancFactRgMtPvrd" style="color:#92400e;">Montant RG Définitive (PVRD) *</label>
+                    <input type="number" step="0.01" min="0" id="ancFactRgMtPvrd" value="${valRgMtPvrd}" placeholder="0.00">
+                    <div style="display:flex;gap:5px;margin-top:5px;align-items:center;">
+                      <button type="button" id="btnAncPvrd5" style="padding:3px 8px;border-radius:5px;border:1px solid #f59e0b;background:white;color:#b45309;font-weight:800;font-size:11px;cursor:pointer;">5%</button>
+                      <button type="button" id="btnAncPvrd10" style="padding:3px 8px;border-radius:5px;border:1px solid #f59e0b;background:white;color:#b45309;font-weight:800;font-size:11px;cursor:pointer;">10%</button>
+                      <input type="number" step="0.1" min="0" max="100" id="ancFactRgPctPvrd" placeholder="% libre" style="width:78px !important;height:28px !important;">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="stcco-form-grid">
+                <div class="stcco-field">
+                  <label for="ancFactRgGarantieMois">Période de garantie (mois, pour RG Définitive)</label>
+                  <input type="number" min="0" max="120" id="ancFactRgGarantieMois" value="${valRgMois}" placeholder="Ex: 12 mois">
+                </div>
+                <div class="stcco-field">
+                  <label for="ancFactRgDateEch">Date prévisionnelle / Échéance RG Définitive</label>
                   <input type="date" id="ancFactRgDateEch" value="${valRgDateEch}">
                 </div>
-                <div class="stcco-field" style="justify-content:flex-end;">
-                  <label style="visibility:hidden;">Statut RG</label>
+                <div class="stcco-field" style="grid-column:span 2;justify-content:flex-end;">
                   <div class="stcco-check-row">
                     <input type="checkbox" id="ancFactRgRecup" ${valRgRecup ? "checked" : ""}>
                     <label for="ancFactRgRecup">RG déjà facturée / récupérée</label>
@@ -17153,11 +18655,16 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
     if (rgDetailsBlock) {
       rgDetailsBlock.style.display = hasRgAttached ? "block" : "none";
     }
+    const isBothRg = hasRgAttached && selRgType.value === "pvrp_pvrd";
+    const singleWrap = document.getElementById("ancFactRgSingleWrap");
+    const splitWrap = document.getElementById("ancFactRgSplitWrap");
+    if (singleWrap) singleWrap.style.display = (hasRgAttached && !isBothRg) ? "grid" : "none";
+    if (splitWrap) splitWrap.style.display = isBothRg ? "block" : "none";
     if (rgPctBtns) {
-      rgPctBtns.style.display = hasRgAttached ? "flex" : "none";
+      rgPctBtns.style.display = (hasRgAttached && !isBothRg) ? "flex" : "none";
     }
     if (inpRgMt) {
-      inpRgMt.required = hasRgAttached;
+      inpRgMt.required = hasRgAttached && !isBothRg;
     }
   }
 
@@ -17233,24 +18740,68 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
       }
     });
   }
-  document.getElementById("btnAncRg5")?.addEventListener("click", () => {
-    const v = parseFloat(inpMontant.value) || 0;
-    if (v > 0 && inpRgMt) inpRgMt.value = (v * 0.05).toFixed(2);
-  });
-  document.getElementById("btnAncRg10")?.addEventListener("click", () => {
-    const v = parseFloat(inpMontant.value) || 0;
-    if (v > 0 && inpRgMt) inpRgMt.value = (v * 0.10).toFixed(2);
-  });
+  const calcAncPct = (targetId, pct) => {
+    const base = parseFloat(inpMontant.value) || 0;
+    const p = parseFloat(pct);
+    const el = document.getElementById(targetId);
+    if (base > 0 && Number.isFinite(p) && p >= 0 && el) el.value = ((base * p) / 100).toFixed(2);
+  };
+  document.getElementById("btnAncRg5")?.addEventListener("click", () => calcAncPct("ancFactRgMt", 5));
+  document.getElementById("btnAncRg10")?.addEventListener("click", () => calcAncPct("ancFactRgMt", 10));
+  document.getElementById("ancFactRgPctLibre")?.addEventListener("input", (e) => calcAncPct("ancFactRgMt", e.target.value));
+  document.getElementById("btnAncPvrp5")?.addEventListener("click", () => calcAncPct("ancFactRgMtPvrp", 5));
+  document.getElementById("btnAncPvrp10")?.addEventListener("click", () => calcAncPct("ancFactRgMtPvrp", 10));
+  document.getElementById("ancFactRgPctPvrp")?.addEventListener("input", (e) => calcAncPct("ancFactRgMtPvrp", e.target.value));
+  document.getElementById("btnAncPvrd5")?.addEventListener("click", () => calcAncPct("ancFactRgMtPvrd", 5));
+  document.getElementById("btnAncPvrd10")?.addEventListener("click", () => calcAncPct("ancFactRgMtPvrd", 10));
+  document.getElementById("ancFactRgPctPvrd")?.addEventListener("input", (e) => calcAncPct("ancFactRgMtPvrd", e.target.value));
+
+  // Calcul auto Date d'échéance depuis Délai (jours)
+  const inpAncDelai = document.getElementById("ancFactDelaiJours");
+  const inpAncEch = document.getElementById("ancFactEcheance");
+  const recalcAncEchDelai = () => {
+    const j = parseInt(inpAncDelai?.value, 10);
+    const df = document.getElementById("ancFactDateFact")?.value;
+    if (df && Number.isFinite(j) && j >= 0 && inpAncEch) {
+      inpAncEch.value = calculerDateEcheanceParDelai(df, j);
+    }
+  };
+  inpAncDelai?.addEventListener("input", recalcAncEchDelai);
+  document.getElementById("ancFactDateFact")?.addEventListener("change", () => { if (inpAncDelai?.value !== "") recalcAncEchDelai(); });
 
   syncTypeFactureUI(false);
 
   const inpDateFact = document.getElementById("ancFactDateFact");
   const inpAnneeFact = document.getElementById("ancFactAnnee");
+  const inpAncRgMois = document.getElementById("ancFactRgGarantieMois");
+  const inpAncRgDateEch = document.getElementById("ancFactRgDateEch");
+  const recalcDateRgDefAnc = () => {
+    const m = parseInt(inpAncRgMois?.value, 10) || 0;
+    if (m > 0 && inpDateFact?.value && inpAncRgDateEch) {
+      inpAncRgDateEch.value = calculerDatePrevisionnelleRgDefinitive(inpDateFact.value, m, "");
+    }
+  };
   if (inpDateFact && inpAnneeFact) {
     inpDateFact.addEventListener("change", () => {
       if (inpDateFact.value) inpAnneeFact.value = inpDateFact.value.substring(0, 4);
+      recalcDateRgDefAnc();
     });
   }
+  inpAncRgMois?.addEventListener("input", recalcDateRgDefAnc);
+
+  // Auto-remplir montant/date de la facture principale si sélectionnée dans la datalist RG
+  const inpRgOrigNum = document.getElementById("ancFactRgOrigNum");
+  inpRgOrigNum?.addEventListener("change", () => {
+    const norm = normaliserNumFactureLien(inpRgOrigNum.value);
+    if (!norm) return;
+    const matchF = (facturesListe || []).find((x) => normaliserNumFactureLien(x.numero_facture) === norm);
+    if (matchF) {
+      const iMt = document.getElementById("ancFactRgOrigMt");
+      const iDt = document.getElementById("ancFactRgOrigDate");
+      if (iMt && !iMt.value && parseFloat(matchF.montant_ht) > 0) iMt.value = matchF.montant_ht;
+      if (iDt && !iDt.value && matchF.date_facture) iDt.value = matchF.date_facture;
+    }
+  });
 
   const form = document.getElementById("formFactureAncienDossier");
   form.addEventListener("submit", async (e) => {
@@ -17271,9 +18822,15 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
     const origNum = isLieType
       ? (document.getElementById("ancFactOrigineNum").value.trim() || null)
       : (isRgType ? (document.getElementById("ancFactRgOrigNum")?.value.trim() || null) : null);
-    const origMt = isLieType ? (parseFloat(document.getElementById("ancFactOrigineMt").value) || 0) : 0;
-    const origDev = isLieType ? (document.getElementById("ancFactOrigineDev").value || devFacture) : null;
-    const origDate = isLieType ? (document.getElementById("ancFactOrigineDate").value || null) : null;
+    const origMt = isLieType
+      ? (parseFloat(document.getElementById("ancFactOrigineMt").value) || 0)
+      : (isRgType ? (parseFloat(document.getElementById("ancFactRgOrigMt")?.value) || 0) : 0);
+    const origDev = isLieType
+      ? (document.getElementById("ancFactOrigineDev").value || devFacture)
+      : (isRgType ? devFacture : null);
+    const origDate = isLieType
+      ? (document.getElementById("ancFactOrigineDate").value || null)
+      : (isRgType ? (document.getElementById("ancFactRgOrigDate")?.value || null) : null);
 
     const franchiseRecupBool = isFrType
       ? !!document.getElementById("ancFactFranchiseRecupAuto")?.checked
@@ -17287,9 +18844,26 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
 
     const rgTypeVal = (!isFrType && !isTvaType && !isRgType) ? (document.getElementById("ancFactRgType")?.value || "") : "";
     const rgApplicableBool = !!rgTypeVal;
-    const rgMtVal = rgApplicableBool ? (parseFloat(document.getElementById("ancFactRgMt")?.value) || 0) : 0;
+    let rgMtPvrpVal = 0;
+    let rgMtPvrdVal = 0;
+    let rgMtVal = 0;
+    if (rgApplicableBool) {
+      if (rgTypeVal === "pvrp_pvrd") {
+        rgMtPvrpVal = parseFloat(document.getElementById("ancFactRgMtPvrp")?.value) || 0;
+        rgMtPvrdVal = parseFloat(document.getElementById("ancFactRgMtPvrd")?.value) || 0;
+        rgMtVal = Math.round((rgMtPvrpVal + rgMtPvrdVal) * 100) / 100;
+      } else {
+        rgMtVal = parseFloat(document.getElementById("ancFactRgMt")?.value) || 0;
+        if (rgTypeVal === "provisoire") rgMtPvrpVal = rgMtVal;
+        else rgMtPvrdVal = rgMtVal;
+      }
+    }
     const rgDevVal = rgApplicableBool ? (document.getElementById("ancFactRgDev")?.value || devFacture) : devFacture;
-    const rgDateEchVal = rgApplicableBool ? (document.getElementById("ancFactRgDateEch")?.value || null) : null;
+    const rgGarantieMoisVal = rgApplicableBool ? (parseInt(document.getElementById("ancFactRgGarantieMois")?.value, 10) || 0) : 0;
+    const dateFactTmpVal = document.getElementById("ancFactDateFact").value || null;
+    const rgDateEchVal = rgApplicableBool
+      ? (document.getElementById("ancFactRgDateEch")?.value || calculerDatePrevisionnelleRgDefinitive(dateFactTmpVal, rgGarantieMoisVal, "") || null)
+      : null;
     const rgRecupVal = rgApplicableBool ? !!document.getElementById("ancFactRgRecup")?.checked : false;
 
     const payload = {
@@ -17311,6 +18885,7 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
       date_facture: document.getElementById("ancFactDateFact").value || null,
       annee_facture: document.getElementById("ancFactAnnee").value.trim() || "2026",
       date_echeance: document.getElementById("ancFactEcheance").value || null,
+      delai_echeance_jours: parseInt(document.getElementById("ancFactDelaiJours")?.value, 10) || 0,
       etat_reglement: document.getElementById("ancFactEtat").value || "non regle",
       tva_incluse: tvaBool,
       franchise_recuperee: franchiseRecupBool,
@@ -17319,7 +18894,10 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
       rg_applicable: rgApplicableBool,
       rg_type: rgApplicableBool ? rgTypeVal : null,
       rg_montant: rgMtVal,
+      rg_montant_pvrp: rgMtPvrpVal,
+      rg_montant_pvrd: rgMtPvrdVal,
       rg_devise: rgDevVal,
+      rg_garantie_mois: rgGarantieMoisVal,
       rg_date_echeance: rgDateEchVal,
       rg_recuperee: rgRecupVal,
       facture_origine_numero: origNum,
@@ -17360,29 +18938,31 @@ function ouvrirModalFactureAncienDossier(factureId = null) {
     try {
       let savedRow = null;
       if (isEdit) {
-        const { data, error } = await supabase
-          .from("commandes_factures")
-          .update(payload)
-          .eq("id", existante.id)
-          .select()
-          .single();
-        if (error) throw error;
-        savedRow = data;
+        savedRow = await _sauvegarderFactureAvecFallbackColonnes(existante.id, payload);
+        _setRgGarantieMoisLocal(existante.id, rgGarantieMoisVal);
+        _setRgSplitLocal(existante.id, rgMtPvrpVal, rgMtPvrdVal);
+        if (savedRow) {
+          if (savedRow.rg_garantie_mois == null) savedRow.rg_garantie_mois = rgGarantieMoisVal;
+          if (savedRow.rg_montant_pvrp == null) savedRow.rg_montant_pvrp = rgMtPvrpVal;
+          if (savedRow.rg_montant_pvrd == null) savedRow.rg_montant_pvrd = rgMtPvrdVal;
+        }
         const idx = facturesListe.findIndex((x) => String(x.id) === String(existante.id));
         if (idx !== -1) facturesListe[idx] = savedRow;
       } else {
+        const newId = Date.now();
         const insertPayload = {
-          id: Date.now(),
+          id: newId,
           ...payload,
           created_at: new Date().toISOString(),
         };
-        const { data, error } = await supabase
-          .from("commandes_factures")
-          .insert([insertPayload])
-          .select()
-          .single();
-        if (error) throw error;
-        savedRow = data;
+        savedRow = await _sauvegarderFactureAvecFallbackColonnes(null, insertPayload);
+        _setRgGarantieMoisLocal(savedRow.id || newId, rgGarantieMoisVal);
+        _setRgSplitLocal(savedRow.id || newId, rgMtPvrpVal, rgMtPvrdVal);
+        if (savedRow) {
+          if (savedRow.rg_garantie_mois == null) savedRow.rg_garantie_mois = rgGarantieMoisVal;
+          if (savedRow.rg_montant_pvrp == null) savedRow.rg_montant_pvrp = rgMtPvrpVal;
+          if (savedRow.rg_montant_pvrd == null) savedRow.rg_montant_pvrd = rgMtPvrdVal;
+        }
         facturesListe.push(savedRow);
       }
 
@@ -18913,14 +20493,16 @@ window.ouvrirFicheDossierModal = function (dossierId) {
       return dFourns.map((f) => {
         const nom = f.fournisseurs?.nom || f.fournisseur_nom_personnalise || "Fournisseur";
         const fSofr = (f.sofraico && typeof f.sofraico === "object") ? f.sofraico : { applicable: false, montant: 0, unite: "€" };
-        const base = _getBaseCalculPourcentage(dossier, f);
-        const calcPct = (val, dev) => (base.montant > 0 && parseFloat(val) > 0 && (!dev || dev === base.devise)) ? (Math.round((parseFloat(val) / base.montant) * 10000) / 100) : "";
+        const base = _getBaseCalculPourcentage(dossier, f, "default");
+        const baseCmd = _getBaseCalculPourcentage(dossier, f, "commande");
+        const calcPctSofr = (val, dev) => (base.montant > 0 && parseFloat(val) > 0 && (!dev || dev === base.devise)) ? (Math.round((parseFloat(val) / base.montant) * 10000) / 100) : "";
+        const calcPctCmd = (val, dev) => (baseCmd.montant > 0 && parseFloat(val) > 0 && (!dev || dev === baseCmd.devise)) ? (Math.round((parseFloat(val) / baseCmd.montant) * 10000) / 100) : "";
         const uSofr = fSofr.unite === "%" ? ["€", "$", "DA", "%"] : ["€", "$", "DA"];
         return `
-          <div class="fd-fourn-fin-row" data-fid="${f.id}" data-base-mt="${base.montant}" data-base-dev="${escapeHtml(base.devise)}" style="background:#ffffff;border:1px solid #cbd5e1;border-left:4px solid #0284c7;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+          <div class="fd-fourn-fin-row" data-fid="${f.id}" data-lot-id="${f.lot_id || ""}" data-base-mt="${base.montant}" data-base-dev="${escapeHtml(base.devise)}" data-cmd-mt="${baseCmd.montant}" data-cmd-dev="${escapeHtml(baseCmd.devise)}" style="background:#ffffff;border:1px solid #cbd5e1;border-left:4px solid #0284c7;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
             <div style="font-weight:800;font-size:0.8rem;color:#003d75;margin-bottom:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
               <span><i class="fas fa-truck" style="color:#0284c7;"></i> ${escapeHtml(nom)}</span>
-              <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Base calcul % : ${base.montant > 0 ? `${fmtMontantBilan(base.montant, 2)} ${escapeHtml(base.devise)} (${base.source})` : "Non définie"}</span>
+              <span style="font-size:0.72rem;color:#64748b;font-weight:600;">Base Marge & Comm (%) : <strong style="color:#0369a1;">${baseCmd.montant > 0 ? `${fmtMontantBilan(baseCmd.montant, 2)} ${escapeHtml(baseCmd.devise)} (${baseCmd.source})` : "Montant Cmd non saisi"}</strong></span>
             </div>
             <div class="stcco-form-grid-3">
               <!-- Sofraico -->
@@ -18934,29 +20516,29 @@ window.ouvrirFicheDossierModal = function (dossierId) {
                   <select class="fd-ff-sofr-u" ${disSofr ? "disabled" : ""}>
                     ${uSofr.map((u) => `<option value="${u}" ${(fSofr.unite || "€") === u ? "selected" : ""}>${u}</option>`).join("")}
                   </select>
-                  <input type="number" step="any" class="fd-ff-sofr-pct" value="${fSofr.unite === "%" ? "" : calcPct(fSofr.montant, fSofr.unite)}" placeholder="% auto" title="Taper un % pour calculer Sofraico" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disSofr ? "disabled" : ""}>
+                  <input type="number" step="any" class="fd-ff-sofr-pct" value="${fSofr.unite === "%" ? "" : calcPctSofr(fSofr.montant, fSofr.unite)}" placeholder="% auto" title="Taper un % pour calculer Sofraico" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disSofr ? "disabled" : ""}>
                 </div>
               </div>
-              <!-- Marge -->
+              <!-- Marge (% sur Montant Commande) -->
               <div class="stcco-field">
-                <label>Marge (Montant / Devise / %)</label>
+                <label>Marge (Montant / Devise / % Cmd)</label>
                 <div style="display:grid;grid-template-columns:1fr 64px 68px;gap:5px;">
                   <input type="number" step="any" class="fd-ff-marge-mt" value="${f.marge != null ? f.marge : 0}" placeholder="Montant" ${disMarge ? "disabled" : ""}>
                   <select class="fd-ff-marge-dev" ${disMarge ? "disabled" : ""}>
                     ${devisesList.map((dv) => `<option value="${dv}" ${(f.marge_devise || "€") === dv ? "selected" : ""}>${dv}</option>`).join("")}
                   </select>
-                  <input type="number" step="any" class="fd-ff-marge-pct" value="${calcPct(f.marge, f.marge_devise || "€")}" placeholder="% auto" title="Taper un % pour calculer la Marge" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disMarge ? "disabled" : ""}>
+                  <input type="number" step="any" class="fd-ff-marge-pct" value="${calcPctCmd(f.marge, f.marge_devise || "€")}" placeholder="% Cmd" title="Taper un % du Montant Commande pour calculer la Marge" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disMarge ? "disabled" : ""}>
                 </div>
               </div>
-              <!-- Commission -->
+              <!-- Commission (% sur Montant Commande) -->
               <div class="stcco-field">
-                <label>Commission (Montant / Devise / %)</label>
+                <label>Commission (Montant / Devise / % Cmd)</label>
                 <div style="display:grid;grid-template-columns:1fr 64px 68px;gap:5px;">
                   <input type="number" step="any" class="fd-ff-comm-mt" value="${f.commission != null ? f.commission : 0}" placeholder="Montant" ${disComm ? "disabled" : ""}>
                   <select class="fd-ff-comm-dev" ${disComm ? "disabled" : ""}>
                     ${devisesList.map((dv) => `<option value="${dv}" ${(f.commission_devise || "€") === dv ? "selected" : ""}>${dv}</option>`).join("")}
                   </select>
-                  <input type="number" step="any" class="fd-ff-comm-pct" value="${calcPct(f.commission, f.commission_devise || "€")}" placeholder="% auto" title="Taper un % pour calculer la Commission" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disComm ? "disabled" : ""}>
+                  <input type="number" step="any" class="fd-ff-comm-pct" value="${calcPctCmd(f.commission, f.commission_devise || "€")}" placeholder="% Cmd" title="Taper un % du Montant Commande pour calculer la Commission" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disComm ? "disabled" : ""}>
                 </div>
               </div>
             </div>
@@ -18966,11 +20548,13 @@ window.ouvrirFicheDossierModal = function (dossierId) {
 
     // Fallback dossier sans fournisseur
     const sofraico = dossier.sofraico || { applicable: false, montant: 0, unite: "€" };
-    const baseD = _getBaseCalculPourcentage(dossier, null);
-    const calcPctD = (val, dev) => (baseD.montant > 0 && parseFloat(val) > 0 && (!dev || dev === baseD.devise)) ? (Math.round((parseFloat(val) / baseD.montant) * 10000) / 100) : "";
+    const baseD = _getBaseCalculPourcentage(dossier, null, "default");
+    const baseDCmd = _getBaseCalculPourcentage(dossier, null, "commande");
+    const calcPctDSofr = (val, dev) => (baseD.montant > 0 && parseFloat(val) > 0 && (!dev || dev === baseD.devise)) ? (Math.round((parseFloat(val) / baseD.montant) * 10000) / 100) : "";
+    const calcPctDCmd = (val, dev) => (baseDCmd.montant > 0 && parseFloat(val) > 0 && (!dev || dev === baseDCmd.devise)) ? (Math.round((parseFloat(val) / baseDCmd.montant) * 10000) / 100) : "";
     const uSofrD = sofraico.unite === "%" ? ["€", "$", "DA", "%"] : ["€", "$", "DA"];
     return `
-      <div class="fd-dos-fin-row" data-base-mt="${baseD.montant}" data-base-dev="${escapeHtml(baseD.devise)}" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;">
+      <div class="fd-dos-fin-row" data-base-mt="${baseD.montant}" data-base-dev="${escapeHtml(baseD.devise)}" data-cmd-mt="${baseDCmd.montant}" data-cmd-dev="${escapeHtml(baseDCmd.devise)}" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;">
         <div class="stcco-form-grid-3">
           <div class="stcco-field">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -18982,27 +20566,27 @@ window.ouvrirFicheDossierModal = function (dossierId) {
               <select id="fdSofrU" ${disSofr ? "disabled" : ""}>
                 ${uSofrD.map((u) => `<option value="${u}" ${(sofraico.unite || "€") === u ? "selected" : ""}>${u}</option>`).join("")}
               </select>
-              <input type="number" step="any" id="fdSofrPct" value="${sofraico.unite === "%" ? "" : calcPctD(sofraico.montant, sofraico.unite)}" placeholder="% auto" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disSofr ? "disabled" : ""}>
+              <input type="number" step="any" id="fdSofrPct" value="${sofraico.unite === "%" ? "" : calcPctDSofr(sofraico.montant, sofraico.unite)}" placeholder="% auto" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${disSofr ? "disabled" : ""}>
             </div>
           </div>
           <div class="stcco-field">
-            <label>Marge Dossier (Montant / Dev. / %)</label>
+            <label>Marge Dossier (Montant / Dev. / % Cmd)</label>
             <div style="display:grid;grid-template-columns:1fr 64px 68px;gap:5px;">
               <input type="number" step="any" id="fdMarge" value="${dossier.marge_dossier || 0}" ${canField("marge_dossier", true, true) ? "" : "disabled"}>
               <select id="fdMargeDev" ${canField("marge_dossier", true, true) ? "" : "disabled"}>
                 ${devisesList.map((dv) => `<option value="${dv}" ${(dossier.marge_devise || "€") === dv ? "selected" : ""}>${dv}</option>`).join("")}
               </select>
-              <input type="number" step="any" id="fdMargePct" value="${calcPctD(dossier.marge_dossier, dossier.marge_devise || "€")}" placeholder="% auto" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${canField("marge_dossier", true, true) ? "" : "disabled"}>
+              <input type="number" step="any" id="fdMargePct" value="${calcPctDCmd(dossier.marge_dossier, dossier.marge_devise || "€")}" placeholder="% Cmd" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${canField("marge_dossier", true, true) ? "" : "disabled"}>
             </div>
           </div>
           <div class="stcco-field">
-            <label>Commission Dossier (Montant / Dev. / %)</label>
+            <label>Commission Dossier (Montant / Dev. / % Cmd)</label>
             <div style="display:grid;grid-template-columns:1fr 64px 68px;gap:5px;">
               <input type="number" step="any" id="fdComm" value="${dossier.commission_partenaire || 0}" ${canField("commission_partenaire", true, true) ? "" : "disabled"}>
               <select id="fdCommDev" ${canField("commission_partenaire", true, true) ? "" : "disabled"}>
                 ${devisesList.map((dv) => `<option value="${dv}" ${(dossier.commission_devise || "€") === dv ? "selected" : ""}>${dv}</option>`).join("")}
               </select>
-              <input type="number" step="any" id="fdCommPct" value="${calcPctD(dossier.commission_partenaire, dossier.commission_devise || "€")}" placeholder="% auto" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${canField("commission_partenaire", true, true) ? "" : "disabled"}>
+              <input type="number" step="any" id="fdCommPct" value="${calcPctDCmd(dossier.commission_partenaire, dossier.commission_devise || "€")}" placeholder="% Cmd" style="background:#f0f9ff !important;border-color:#7dd3fc !important;color:#0369a1 !important;font-weight:700;" ${canField("commission_partenaire", true, true) ? "" : "disabled"}>
             </div>
           </div>
         </div>
@@ -19467,35 +21051,60 @@ window.ouvrirFicheDossierModal = function (dossierId) {
     };
   });
 
-  // Calculs automatiques par % sur Sofraico / Marge / Commission dans la Fiche
-  const wirePctCalc = (pctEl, mtEl, devEl, baseMt, baseDev, extraAppEl = null) => {
+  // Calculs automatiques par % sur Sofraico (base devis/proforma) et Marge / Commission (STRICTEMENT sur la case Montant Commande en direct)
+  const getLiveCommandeBase = (lotId = "", fallbackMt = 0, fallbackDev = "€") => {
+    if (lotId) {
+      const lotCard = modalRoot.querySelector(`.fd-lot-card[data-lot-id="${lotId}"]`);
+      if (lotCard) {
+        const lMt = parseFloat(lotCard.querySelector(".fd-lot-mtcmd")?.value) || 0;
+        const lDev = lotCard.querySelector(".fd-lot-devcmd")?.value || fallbackDev || "€";
+        if (lMt > 0) return { mt: lMt, dev: lDev };
+      }
+    }
+    const fdMtEl = document.getElementById("fdMtCmd");
+    const fdDevEl = document.getElementById("fdDevCmd");
+    if (fdMtEl && !fdMtEl.disabled) {
+      const liveMt = parseFloat(fdMtEl.value) || 0;
+      if (liveMt > 0) return { mt: liveMt, dev: fdDevEl?.value || fallbackDev || "€" };
+    }
+    return { mt: fallbackMt, dev: fallbackDev || "€" };
+  };
+  const wirePctCalc = (pctEl, mtEl, devEl, getBaseFn, isCmdOnly = false, extraAppEl = null) => {
     if (!pctEl || !mtEl || !devEl) return;
     pctEl.onchange = () => {
       const pct = parseFloat(pctEl.value);
       if (!isFinite(pct) || pct < 0) return;
-      if (!baseMt || baseMt <= 0) {
-        alert("⚠️ Aucun montant de base (Devis fournisseur, Proforma ou Commande) pour calculer ce pourcentage.");
+      const b = getBaseFn();
+      if (!b.mt || b.mt <= 0) {
+        alert(isCmdOnly
+          ? "⚠️ Saisissez d'abord le Montant de la commande dans la case « Montant commande » pour calculer ce pourcentage."
+          : "⚠️ Aucun montant de base (Devis fournisseur, Proforma ou Commande) pour calculer ce pourcentage.");
         return;
       }
-      mtEl.value = Math.round(baseMt * (pct / 100) * 100) / 100;
-      devEl.value = baseDev || "€";
+      mtEl.value = Math.round(b.mt * (pct / 100) * 100) / 100;
+      devEl.value = b.dev || "€";
       if (extraAppEl) extraAppEl.checked = true;
     };
   };
   modalRoot.querySelectorAll(".fd-fourn-fin-row").forEach((row) => {
     const bm = parseFloat(row.dataset.baseMt) || 0;
     const bd = row.dataset.baseDev || "€";
-    wirePctCalc(row.querySelector(".fd-ff-sofr-pct"), row.querySelector(".fd-ff-sofr-mt"), row.querySelector(".fd-ff-sofr-u"), bm, bd, row.querySelector(".fd-ff-sofr-app"));
-    wirePctCalc(row.querySelector(".fd-ff-marge-pct"), row.querySelector(".fd-ff-marge-mt"), row.querySelector(".fd-ff-marge-dev"), bm, bd);
-    wirePctCalc(row.querySelector(".fd-ff-comm-pct"), row.querySelector(".fd-ff-comm-mt"), row.querySelector(".fd-ff-comm-dev"), bm, bd);
+    const cm = parseFloat(row.dataset.cmdMt) || 0;
+    const cd = row.dataset.cmdDev || "€";
+    const lotId = row.dataset.lotId || "";
+    wirePctCalc(row.querySelector(".fd-ff-sofr-pct"), row.querySelector(".fd-ff-sofr-mt"), row.querySelector(".fd-ff-sofr-u"), () => ({ mt: bm, dev: bd }), false, row.querySelector(".fd-ff-sofr-app"));
+    wirePctCalc(row.querySelector(".fd-ff-marge-pct"), row.querySelector(".fd-ff-marge-mt"), row.querySelector(".fd-ff-marge-dev"), () => getLiveCommandeBase(lotId, cm, cd), true);
+    wirePctCalc(row.querySelector(".fd-ff-comm-pct"), row.querySelector(".fd-ff-comm-mt"), row.querySelector(".fd-ff-comm-dev"), () => getLiveCommandeBase(lotId, cm, cd), true);
   });
   const dosFinRow = modalRoot.querySelector(".fd-dos-fin-row");
   if (dosFinRow) {
     const bm = parseFloat(dosFinRow.dataset.baseMt) || 0;
     const bd = dosFinRow.dataset.baseDev || "€";
-    wirePctCalc(document.getElementById("fdSofrPct"), document.getElementById("fdSofrMt"), document.getElementById("fdSofrU"), bm, bd, document.getElementById("fdSofrApp"));
-    wirePctCalc(document.getElementById("fdMargePct"), document.getElementById("fdMarge"), document.getElementById("fdMargeDev"), bm, bd);
-    wirePctCalc(document.getElementById("fdCommPct"), document.getElementById("fdComm"), document.getElementById("fdCommDev"), bm, bd);
+    const cm = parseFloat(dosFinRow.dataset.cmdMt) || 0;
+    const cd = dosFinRow.dataset.cmdDev || "€";
+    wirePctCalc(document.getElementById("fdSofrPct"), document.getElementById("fdSofrMt"), document.getElementById("fdSofrU"), () => ({ mt: bm, dev: bd }), false, document.getElementById("fdSofrApp"));
+    wirePctCalc(document.getElementById("fdMargePct"), document.getElementById("fdMarge"), document.getElementById("fdMargeDev"), () => getLiveCommandeBase("", cm, cd), true);
+    wirePctCalc(document.getElementById("fdCommPct"), document.getElementById("fdComm"), document.getElementById("fdCommDev"), () => getLiveCommandeBase("", cm, cd), true);
   }
 
   // ---- Soumission complète du Formulaire Fiche Dossier ----
@@ -20190,7 +21799,15 @@ function getCashOutflowItems(forcedDivision = null) {
     return String(a.numero_facture || "").localeCompare(String(b.numero_facture || ""), "fr", { numeric: true, sensitivity: "base" });
   });
 
-  facturesTrieesCO.forEach((f) => {
+  // Regrouper chaque Facture RG directement sous sa facture principale (sinon classée par année & ordre)
+  const facturesGroupeesCO = typeof grouperFacturesAvecRgSousPrincipale === "function"
+    ? grouperFacturesAvecRgSousPrincipale(facturesTrieesCO)
+    : facturesTrieesCO.map((f) => ({ facture: f, estSousLigneRg: false, parentFacture: null }));
+
+  const idsFacturesPrincipalesDansCO = new Set();
+  const cmdPhasesRgCouvertesParFacture = new Set();
+
+  facturesGroupeesCO.forEach(({ facture: f, estSousLigneRg, parentFacture }) => {
     const isAncienFact = typeof estFactureAncienDossier === "function" ? estFactureAncienDossier(f) : (f.est_ancien_dossier === true || f.commande_id == null);
     const commande = !isAncienFact ? commandesList.find((c) => c.id === f.commande_id) : null;
     const dossier = commande ? dossiersList.find((d) => d.id === commande.dossier_id || d.ref === commande.dossier_ref) : null;
@@ -20200,17 +21817,10 @@ function getCashOutflowItems(forcedDivision = null) {
       : (dossier?.division || commande?.division || f.ancien_division || f.division || "À définir");
     const divFactureNorm = normaliserDivision(divFacture);
     if (userDivNorm && (!divFactureNorm || divFactureNorm !== userDivNorm)) {
-      return; // Respect strict des restrictions par division (exclut aussi non attribués)
+      return; // Respect strict des restrictions par division
     }
 
-    let typeFacture = f.type_facture;
-    if (!typeFacture) {
-      const numLower = (f.numero_facture || "").toLowerCase();
-      if (numLower.includes("rg") || numLower.includes("retenue")) typeFacture = "Facture RG";
-      else if (numLower.includes("avance") || numLower.includes("acompte")) typeFacture = "Facture d'avance";
-      else typeFacture = "Facture Standard";
-    }
-
+    const typeFacture = determinerTypeFactureNormalise(f);
     const isFranchiseAutonome = (typeFacture === "Franchise");
     const isFactureTvaType = (typeFacture === "Facture TVA");
 
@@ -20227,7 +21837,7 @@ function getCashOutflowItems(forcedDivision = null) {
     const refDosFacture = isAncienFact ? (f.ancien_dossier_ref || "Ancien dossier") : (commande?.dossier_ref || dossier?.ref || "-");
     const clientFacture = isAncienFact ? (f.ancien_client || "-") : (commande?.client || dossier?.client || "-");
 
-    // Cas spécifique : Franchise autonome (saisie depuis Nouvelle Facture Ancien dossier)
+    // Cas spécifique : Franchise autonome
     if (isFranchiseAutonome) {
       if (!franchiseRecup && !isReglee) {
         const refOrig = f.facture_origine_numero || "";
@@ -20269,16 +21879,23 @@ function getCashOutflowItems(forcedDivision = null) {
       return;
     }
 
-    // Retenue de Garantie (Provisoire PVRP / Définitive PVRD) rattachée à cette facture d'ancien dossier
-    const hasRgRattachee = isAncienFact && (f.rg_applicable === true || f.rg_applicable === "true" || f.rg_applicable === "oui") && (parseFloat(f.rg_montant) > 0);
-    const rgRecuperee = (f.rg_recuperee === true || f.rg_recuperee === "true" || f.rg_recuperee === "oui");
+    // Analyse complète RG (Provisoire PVRP + Définitive PVRD avec période de garantie) pour TOUTES les factures
+    const rgStatus = analyserStatutRgFacture(f, facturesTrieesCO, commande, today);
+    const hasRgPending = rgStatus.hasAnyPending;
+    if (rgStatus.rgApplicable && f.commande_id != null) {
+      if (rgStatus.pvrp.required) cmdPhasesRgCouvertesParFacture.add(`${f.commande_id}_pvrp`);
+      if (rgStatus.pvrd.required) cmdPhasesRgCouvertesParFacture.add(`${f.commande_id}_pvrd`);
+    }
 
-    // Facture principale (standard, avance, RG, Facture TVA — incluse si non réglée ou franchise/RG non récupérée)
-    const inclureFacturePrincipale = !isReglee || (hasFranchise && !franchiseRecup) || (hasRgRattachee && !rgRecuperee);
+    // Est-ce une Facture RG rattachée à une facture principale déjà affichée dans Cash Outflows ?
+    const parentEstDansCO = !!(estSousLigneRg && parentFacture && idsFacturesPrincipalesDansCO.has(String(parentFacture.id)));
+    const inclureFacturePrincipale = !isReglee || (hasFranchise && !franchiseRecup) || hasRgPending;
+
     if (inclureFacturePrincipale) {
+      if (typeFacture !== "Facture RG") idsFacturesPrincipalesDansCO.add(String(f.id));
       let typeLabelFact = typeFacture;
       if (typeFacture === "Facture RG") {
-        const ph = (f.phase_rg || "").toLowerCase();
+        const ph = determinerPhaseRgFacture(f);
         if (ph === "pvrp") typeLabelFact = "Facture RG Provisoire (PVRP)";
         else if (ph === "pvrd") typeLabelFact = "Facture RG Définitive (PVRD)";
       }
@@ -20289,9 +21906,17 @@ function getCashOutflowItems(forcedDivision = null) {
         ? "fa-percentage"
         : (typeFacture === "Facture d'avance" ? "fa-bolt" : (typeFacture === "Facture RG" ? "fa-lock" : "fa-file-invoice-dollar"));
 
+      const origNumCO = f.facture_origine_numero || (parentFacture ? parentFacture.numero_facture : "");
+      const origMtCO = parseFloat(f.facture_origine_montant) || (parentFacture ? (parseFloat(parentFacture.montant_ht) || 0) : 0);
+      const origDevCO = f.facture_origine_devise || (parentFacture ? parentFacture.devise : f.devise) || "DA";
+      const origDateCO = f.facture_origine_date || (parentFacture ? (parentFacture.date_facture || "") : "");
+
       items.push({
         id: parentFactureId,
-        isSubRow: false,
+        parentId: parentEstDansCO ? `facture_${parentFacture.id}` : null,
+        parentNumFacture: parentEstDansCO ? (parentFacture.numero_facture || "") : "",
+        isSubRow: parentEstDansCO,
+        isFactureRgSubRow: parentEstDansCO,
         estAncienDossier: isAncienFact,
         category: "facture",
         subCategory: typeFacture,
@@ -20303,13 +21928,14 @@ function getCashOutflowItems(forcedDivision = null) {
         client: clientFacture,
         division: divFacture,
         designation: parentNum,
-        factureOrigineNum: f.facture_origine_numero || "",
-        factureOrigineMt: parseFloat(f.facture_origine_montant) || 0,
-        factureOrigineDev: f.facture_origine_devise || f.devise || "DA",
-        factureOrigineDate: f.facture_origine_date || "",
+        factureOrigineNum: origNumCO,
+        factureOrigineMt: origMtCO,
+        factureOrigineDev: origDevCO,
+        factureOrigineDate: origDateCO,
         dateFacture: f.date_facture || "",
         montant: parseFloat(f.montant_ht) || 0,
-        devise: f.devise || "€",
+        montantBaseHT: origMtCO || (parseFloat(f.montant_ht) || 0),
+        devise: f.devise || "DA",
         dateRef: f.date_echeance || "-",
         dateLabel: "Échéance",
         dateObj: dateEch,
@@ -20318,6 +21944,8 @@ function getCashOutflowItems(forcedDivision = null) {
         statutLabel: isReglee ? "Facture Réglée" : (estEchue ? "Échéance Dépassée (Retard)" : "En cours (Non échue)"),
         hasFranchise: hasFranchise,
         franchiseRecup: franchiseRecup,
+        rgStatus: rgStatus,
+        penalite: typeof getPenaliteFacture === "function" ? getPenaliteFacture(f) : { montant: 0, pct: 0, devise: f.devise || "DA" },
         rawFacture: f,
         commandeId: f.commande_id
       });
@@ -20350,7 +21978,7 @@ function getCashOutflowItems(forcedDivision = null) {
           dateFacture: f.date_facture || "",
           montant: montantTVA,
           montantBaseHT: parseFloat(f.montant_ht) || 0,
-          devise: f.devise || "€",
+          devise: f.devise || "DA",
           dateRef: frDateRef,
           dateLabel: f.franchise_date_echeance ? "Éch. Franchise" : "Éch. Facture",
           dateObj: frDateObj,
@@ -20364,46 +21992,76 @@ function getCashOutflowItems(forcedDivision = null) {
         });
       }
 
-      // Retenue de Garantie (Provisoire PVRP / Définitive PVRD) rattachée à une facture d'ancien dossier
-      if (hasRgRattachee && !rgRecuperee) {
-        const rgTypeLblCO = f.rg_type === "provisoire"
-          ? "RG Provisoire (PVRP)"
-          : (f.rg_type === "definitive" ? "RG Définitive (PVRD)" : "RG (PVRP + PVRD)");
-        const rgDateRef = f.rg_date_echeance || "-";
-        let rgDateObj = f.rg_date_echeance ? new Date(f.rg_date_echeance) : null;
-        if (rgDateObj) rgDateObj.setHours(0, 0, 0, 0);
-        const rgEchue = !!(rgDateObj && rgDateObj < today);
-
+      // Retenue de Garantie PROVISOIRE (PVRP) — Alerte rouge dès que la facture principale est facturée, disparaît dès que Facture RG PVRP est ajoutée
+      if (rgStatus.pvrp.required && !rgStatus.pvrp.facturee) {
         items.push({
-          id: `rg_ancien_${f.id}`,
+          id: `rg_pvrp_${f.id}`,
           parentId: parentFactureId,
           parentNumFacture: parentNum,
           isSubRow: true,
           isRgAncienSubRow: true,
-          estAncienDossier: true,
+          rgPhaseCible: "pvrp",
+          estAncienDossier: isAncienFact,
           category: "retenue_non_facturee",
-          subCategory: "Retenue RG (Ancien dossier)",
-          typeLabel: rgTypeLblCO,
-          badgeBg: "#7c3aed",
+          subCategory: "RG Provisoire à facturer",
+          typeLabel: "RG Provisoire (PVRP)",
+          badgeBg: "#dc2626",
           badgeIcon: "fa-lock",
           dossierRef: refDosFacture,
-          dossierId: null,
+          dossierId: dossier?.id || commande?.dossier_id || null,
           client: clientFacture,
           division: divFacture,
-          designation: `${rgTypeLblCO} de la facture ${parentNum}`,
+          designation: `RG Provisoire (PVRP) de la facture ${parentNum}`,
           dateFacture: f.date_facture || "",
-          montant: parseFloat(f.rg_montant) || 0,
+          montant: rgStatus.pvrp.montant || 0,
           montantBaseHT: parseFloat(f.montant_ht) || 0,
-          devise: f.rg_devise || f.devise || "DA",
-          dateRef: rgDateRef,
-          dateLabel: "Éch. RG",
-          dateObj: rgDateObj,
-          estCreance: rgEchue,
-          statutCode: rgEchue ? "rouge" : "jaune",
-          statutLabel: rgEchue ? "⚠️ RG Échue — À facturer / récupérer !" : "RG en attente d'échéance",
-          actionType: "valider_rg_ancien",
+          devise: rgStatus.rgDevise,
+          dateRef: rgStatus.pvrp.dateAttendue || "-",
+          dateLabel: "Fact. Principale",
+          dateObj: today,
+          estCreance: true,
+          statutCode: "rouge",
+          statutLabel: "🔴 RG Provisoire : À facturer !",
+          actionType: "facturer_rg_principale",
           rawFacture: f,
-          commandeId: null
+          commandeId: f.commande_id
+        });
+      }
+
+      // Retenue de Garantie DÉFINITIVE (PVRD) — Calculée selon période de garantie, devient rouge à la date prévisionnelle, disparaît dès que Facture RG PVRD est ajoutée
+      if (rgStatus.pvrd.required && !rgStatus.pvrd.facturee) {
+        const isRedDef = rgStatus.pvrd.alerteRouge;
+        items.push({
+          id: `rg_pvrd_${f.id}`,
+          parentId: parentFactureId,
+          parentNumFacture: parentNum,
+          isSubRow: true,
+          isRgAncienSubRow: true,
+          rgPhaseCible: "pvrd",
+          estAncienDossier: isAncienFact,
+          category: "retenue_non_facturee",
+          subCategory: "RG Définitive à facturer",
+          typeLabel: "RG Définitive (PVRD)",
+          badgeBg: isRedDef ? "#dc2626" : "#7c3aed",
+          badgeIcon: "fa-lock",
+          dossierRef: refDosFacture,
+          dossierId: dossier?.id || commande?.dossier_id || null,
+          client: clientFacture,
+          division: divFacture,
+          designation: `RG Définitive (PVRD) de la facture ${parentNum}${rgStatus.pvrd.garantieMois > 0 ? ` (Garantie ${rgStatus.pvrd.garantieMois} mois)` : ""}`,
+          dateFacture: f.date_facture || "",
+          montant: rgStatus.pvrd.montant || 0,
+          montantBaseHT: parseFloat(f.montant_ht) || 0,
+          devise: rgStatus.rgDevise,
+          dateRef: rgStatus.pvrd.datePrevisionnelle || "-",
+          dateLabel: rgStatus.pvrd.garantieMois > 0 ? `Prév. (${rgStatus.pvrd.garantieMois} mois)` : "Prév. RG Déf.",
+          dateObj: rgStatus.pvrd.datePrevObj,
+          estCreance: isRedDef,
+          statutCode: isRedDef ? "rouge" : "jaune",
+          statutLabel: isRedDef ? "🔴 RG Définitive : À facturer (Échue) !" : (rgStatus.pvrd.datePrevisionnelle ? `⏳ RG Définitive prév. le ${rgStatus.pvrd.datePrevisionnelle}` : "⏳ Période garantie à définir"),
+          actionType: "facturer_rg_principale",
+          rawFacture: f,
+          commandeId: f.commande_id
         });
       }
     }
@@ -20684,7 +22342,7 @@ function getCashOutflowItems(forcedDivision = null) {
       if (typeFact === "total_pvrd") {
         const facturesPvrd = facturesRG.filter((f) => !isFactPvrp(f));
         const isPvrdSigne = (cmd.pvrd_signe === "oui");
-        if (isPvrdSigne && facturesPvrd.length === 0) {
+        if (isPvrdSigne && facturesPvrd.length === 0 && !cmdPhasesRgCouvertesParFacture.has(`${cmd.id}_pvrd`)) {
           items.push({
             id: `ret_non_fact_${cmd.id}_pvrd`,
             isSubRow: false,
@@ -20723,7 +22381,7 @@ function getCashOutflowItems(forcedDivision = null) {
         const isPvrpSigne = (cmd.pvrp_signe === "oui");
         const isPvrdSigne = (cmd.pvrd_signe === "oui");
 
-        if (isPvrpSigne && facturesPvrp.length === 0) {
+        if (isPvrpSigne && facturesPvrp.length === 0 && !cmdPhasesRgCouvertesParFacture.has(`${cmd.id}_pvrp`)) {
           items.push({
             id: `ret_non_fact_${cmd.id}_pvrp`,
             isSubRow: false,
@@ -20751,7 +22409,7 @@ function getCashOutflowItems(forcedDivision = null) {
           });
         }
 
-        if (isPvrdSigne && facturesPvrd.length === 0) {
+        if (isPvrdSigne && facturesPvrd.length === 0 && !cmdPhasesRgCouvertesParFacture.has(`${cmd.id}_pvrd`)) {
           items.push({
             id: `ret_non_fact_${cmd.id}_pvrd`,
             isSubRow: false,
@@ -21123,11 +22781,11 @@ function afficherCashOutflowsModal(modeCreancesInitial = false) {
         : "";
 
       if (item.isSubRow) {
-        const isRgSub = !!item.isRgAncienSubRow;
+        const isRgSub = !!item.isRgAncienSubRow || !!item.isFactureRgSubRow;
         const subAccent = isRgSub ? "#7c3aed" : "#d97706";
-        const subBg = isRgSub ? "#f3e8ff" : "#fef3c7";
-        const subBorder = isRgSub ? "#d8b4fe" : "#fde047";
-        const subText = isRgSub ? "#6b21a8" : "#b45309";
+        const subBg = item.isFactureRgSubRow ? "#ede9fe" : (isRgSub ? "#f3e8ff" : "#fef3c7");
+        const subBorder = isRgSub ? "#c4b5fd" : "#fde047";
+        const subText = isRgSub ? "#5b21b6" : "#b45309";
         typeCellContent = `
         <div style="padding-left:14px;display:flex;align-items:center;gap:6px;">
           <span style="color:${subAccent};font-size:1.15rem;font-weight:900;">└──</span>
@@ -21139,28 +22797,37 @@ function afficherCashOutflowsModal(modeCreancesInitial = false) {
         refCellContent = `
         <div>
           <span style="font-weight:700;color:#00529c;">${escapeHtml(item.dossierRef)}</span>
-          <div style="font-size:0.65rem;color:#0284c7;font-weight:700;margin-top:2px;">
-            <i class="fas fa-link"></i> Rattachée Facture : <strong>${escapeHtml(item.parentNumFacture || '')}</strong>
+          <div style="font-size:0.65rem;color:#6d28d9;font-weight:700;margin-top:2px;">
+            <i class="fas fa-link"></i> Fact. concernée : <strong>${escapeHtml(item.parentNumFacture || item.factureOrigineNum || '')}</strong>
           </div>
         </div>`;
 
-        designationCellContent = isRgSub
+        designationCellContent = item.isFactureRgSubRow
           ? `<div style="display:flex;flex-direction:column;gap:2px;">
-              <strong style="color:#6b21a8;font-size:0.75rem;">
-                <i class="fas fa-lock" style="margin-right:4px;"></i> ${escapeHtml(item.designation)}
+              <strong style="color:#5b21b6;font-size:0.75rem;">
+                <i class="fas fa-file-invoice-dollar" style="margin-right:4px;"></i> ${escapeHtml(item.designation)}
               </strong>
               <span style="font-size:0.65rem;color:#64748b;">
-                Retenue de garantie rattachée (Base facture : ${Number(item.montantBaseHT).toLocaleString("fr-FR")} ${escapeHtml(item.devise)})
+                Facture RG rattachée à la facture <strong>${escapeHtml(item.factureOrigineNum || item.parentNumFacture || '')}</strong>${item.factureOrigineDate ? ` du ${escapeHtml(item.factureOrigineDate)}` : ''}
               </span>
             </div>`
-          : `<div style="display:flex;flex-direction:column;gap:2px;">
-              <strong style="color:#b45309;font-size:0.75rem;">
-                <i class="fas fa-file-invoice" style="margin-right:4px;"></i> Franchise de la facture ${escapeHtml(item.parentNumFacture || '')}
-              </strong>
-              <span style="font-size:0.65rem;color:#64748b;">
-                Base HT facture : ${Number(item.montantBaseHT).toLocaleString("fr-FR")} ${escapeHtml(item.devise)}
-              </span>
-            </div>`;
+          : (isRgSub
+            ? `<div style="display:flex;flex-direction:column;gap:2px;">
+                <strong style="color:#6b21a8;font-size:0.75rem;">
+                  <i class="fas fa-lock" style="margin-right:4px;"></i> ${escapeHtml(item.designation)}
+                </strong>
+                <span style="font-size:0.65rem;color:#64748b;">
+                  Retenue de garantie rattachée (Base facture : ${Number(item.montantBaseHT).toLocaleString("fr-FR")} ${escapeHtml(item.devise)})
+                </span>
+              </div>`
+            : `<div style="display:flex;flex-direction:column;gap:2px;">
+                <strong style="color:#b45309;font-size:0.75rem;">
+                  <i class="fas fa-file-invoice" style="margin-right:4px;"></i> Franchise de la facture ${escapeHtml(item.parentNumFacture || '')}
+                </strong>
+                <span style="font-size:0.65rem;color:#64748b;">
+                  Base HT facture : ${Number(item.montantBaseHT).toLocaleString("fr-FR")} ${escapeHtml(item.devise)}
+                </span>
+              </div>`);
       } else {
         // Ligne Principale
         typeCellContent = `
@@ -21178,18 +22845,45 @@ function afficherCashOutflowsModal(modeCreancesInitial = false) {
           franchiseTag = `
           <div style="margin-top:4px;">
             <span style="background:${item.franchiseRecup ? '#dcfce7' : '#fef3c7'};color:${item.franchiseRecup ? '#166534' : '#b45309'};padding:2px 7px;border-radius:4px;font-size:0.65rem;font-weight:700;border:1px solid ${item.franchiseRecup ? '#86efac' : '#fde047'};display:inline-flex;align-items:center;gap:4px;">
-              <i class="fas fa-certificate"></i> Franchise TVA 19% rattachée : ${item.franchiseRecup ? '✅ Récupérée' : '⚠️ À Récupérer'}
+              <i class="fas fa-certificate"></i> Franchise TVA rattachée : ${item.franchiseRecup ? '✅ Récupérée' : '⚠️ À Récupérer'}
             </span>
           </div>`;
         }
 
+        let rgFactureeTags = "";
+        if (item.rgStatus && item.rgStatus.rgApplicable) {
+          const tags = [];
+          if (item.rgStatus.pvrp.required && item.rgStatus.pvrp.facturee) {
+            const refP = item.rgStatus.pvrp.factureLiee ? ` (${escapeHtml(item.rgStatus.pvrp.factureLiee.numero_facture)})` : "";
+            tags.push(`<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 7px;border-radius:4px;font-size:0.64rem;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fas fa-check-circle"></i> RG Provisoire : Facturée${refP}</span>`);
+          }
+          if (item.rgStatus.pvrd.required && item.rgStatus.pvrd.facturee) {
+            const refD = item.rgStatus.pvrd.factureLiee ? ` (${escapeHtml(item.rgStatus.pvrd.factureLiee.numero_facture)})` : "";
+            tags.push(`<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:2px 7px;border-radius:4px;font-size:0.64rem;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fas fa-check-circle"></i> RG Définitive : Facturée${refD}</span>`);
+          }
+          if (tags.length > 0) {
+            rgFactureeTags = `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${tags.join("")}</div>`;
+          }
+        }
+
         let origineFactTag = "";
         if (item.factureOrigineNum || item.factureOrigineMt > 0 || item.factureOrigineDate) {
+          const isRgMain = item.subCategory === "Facture RG";
           origineFactTag = `
-          <div style="margin-top:4px;background:${item.isFranchiseAutonome ? '#fffbeb' : '#f0fdfa'};border:1px solid ${item.isFranchiseAutonome ? '#fde68a' : '#99f6e4'};border-radius:6px;padding:3px 7px;font-size:0.66rem;color:${item.isFranchiseAutonome ? '#92400e' : '#0f766e'};font-weight:600;">
+          <div style="margin-top:4px;background:${isRgMain ? '#f5f3ff' : (item.isFranchiseAutonome ? '#fffbeb' : '#f0fdfa')};border:1px solid ${isRgMain ? '#c4b5fd' : (item.isFranchiseAutonome ? '#fde68a' : '#99f6e4')};border-radius:6px;padding:3px 7px;font-size:0.66rem;color:${isRgMain ? '#5b21b6' : (item.isFranchiseAutonome ? '#92400e' : '#0f766e')};font-weight:600;">
             <i class="fas fa-link"></i> Facture concernée : <strong>${escapeHtml(item.factureOrigineNum || '-')}</strong>
             ${item.factureOrigineMt > 0 ? ` • Montant : <strong>${Number(item.factureOrigineMt).toLocaleString("fr-FR")} ${escapeHtml(item.factureOrigineDev || item.devise)}</strong>` : ""}
             ${item.factureOrigineDate ? ` • Facturée le <strong>${escapeHtml(item.factureOrigineDate)}</strong>` : ""}
+          </div>`;
+        }
+
+        let penaliteTagCO = "";
+        if (item.penalite && item.penalite.montant > 0) {
+          penaliteTagCO = `
+          <div style="margin-top:4px;">
+            <span style="background:#fee2e2;color:#b91c1c;border:1px solid #ef4444;padding:2px 7px;border-radius:4px;font-size:0.65rem;font-weight:800;display:inline-flex;align-items:center;gap:4px;">
+              <i class="fas fa-minus-circle"></i> Pénalité : - ${Number(item.penalite.montant).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${escapeHtml(item.penalite.devise || item.devise)}${item.penalite.pct > 0 ? ` (-${item.penalite.pct} %)` : ""}
+            </span>
           </div>`;
         }
 
@@ -21197,7 +22891,9 @@ function afficherCashOutflowsModal(modeCreancesInitial = false) {
         <div>
           <span style="font-weight:700;color:#0f172a;">${escapeHtml(item.designation)}</span>
           ${origineFactTag}
+          ${penaliteTagCO}
           ${franchiseTag}
+          ${rgFactureeTags}
         </div>`;
       }
 
@@ -21236,6 +22932,19 @@ function afficherCashOutflowsModal(modeCreancesInitial = false) {
               <i class="fas fa-undo"></i>
             </button>`;
         actionsHtml = `<div style="display:inline-flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;">${recupBtn}${editAncienBtnCO}${delFactBtnCO}</div>`;
+      } else if (item.actionType === "facturer_rg_principale" && item.rawFacture) {
+        const phCible = item.rgPhaseCible || "pvrp";
+        actionsHtml = `
+        <div style="display:inline-flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;">
+          ${peutSupprimerFactureCO ? `
+            <button onclick="window.ouvrirModalFacturerRgDepuisPrincipale(${item.rawFacture.id}, '${phCible}');" style="background:${item.statutCode === 'rouge' ? '#dc2626' : '#7c3aed'};color:white;border:none;border-radius:4px;padding:3px 8px;font-size:0.68rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;" title="Créer la Facture RG (supprime l'alerte rouge)">
+              <i class="fas fa-plus"></i> Facturer RG
+            </button>
+            <button onclick="window.ouvrirModalConfigRgFacture(${item.rawFacture.id});" style="background:#4f46e5;color:white;border:none;border-radius:4px;padding:3px 6px;font-size:0.68rem;cursor:pointer;" title="Configurer la RG / période de garantie">
+              <i class="fas fa-cog"></i>
+            </button>
+          ` : '<span style="font-size:0.65rem;color:#94a3b8;">-</span>'}
+        </div>`;
       } else if (item.actionType === "valider_rg_ancien" && item.rawFacture) {
         actionsHtml = `
         <div style="display:inline-flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;">
@@ -24747,7 +26456,67 @@ if (dossier.charge_dossier && dossier.charge_dossier !== "À définir") {
         };
 
         // Helper de calcul automatique par pourcentage pour Marge, Commission et Sofraico
-        function _getBaseCalculPourcentage(dossier, fournItem = null) {
+        // mode === "commande" (Marge & Commission) : suit STRICTEMENT la case Montant Commande (du lot ou du dossier)
+        function _getBaseCalculPourcentage(dossier, fournItem = null, mode = "default") {
+          const freshDossier = dossier
+            ? ((typeof dossiers !== "undefined" && Array.isArray(dossiers) ? dossiers.find((d) => String(d.id) === String(dossier.id)) : null) || dossier)
+            : null;
+
+          if (mode === "commande") {
+            if (freshDossier) {
+              // 1. Si dossier alloti et fournisseur rattaché à un lot : prendre le Montant Commande du lot
+              const lotIdTarget = fournItem ? (fournItem.lot_id || null) : null;
+              if (lotIdTarget && typeof getLotsByDossier === "function") {
+                const lot = (getLotsByDossier(freshDossier.id) || []).find((l) => String(l.id) === String(lotIdTarget));
+                if (lot && parseFloat(lot.montant_commande) > 0) {
+                  return {
+                    montant: parseFloat(lot.montant_commande),
+                    devise: lot.devise_commande || freshDossier.devise_commande || "€",
+                    source: `Montant Cmd (Lot ${lot.lot_numero || ""})`.trim()
+                  };
+                }
+              }
+              // 2. Montant Commande du dossier (case Montant Commande)
+              if (parseFloat(freshDossier.montant_commande) > 0) {
+                return {
+                  montant: parseFloat(freshDossier.montant_commande),
+                  devise: freshDossier.devise_commande || "DA",
+                  source: "Montant Cmd"
+                };
+              }
+              // 3. Fallback sur la table commandes liée au dossier
+              if (typeof commandesListe !== "undefined" && Array.isArray(commandesListe)) {
+                const cmd = commandesListe.find((c) => String(c.dossier_id) === String(freshDossier.id) && parseFloat(c.montant_commande) > 0);
+                if (cmd) {
+                  return {
+                    montant: parseFloat(cmd.montant_commande),
+                    devise: cmd.devise_commande || freshDossier.devise_commande || "DA",
+                    source: "Montant Cmd"
+                  };
+                }
+              }
+              // 4. Si alloti sans lot_id sur le fournisseur : prendre la somme des lots commandés (même devise) ou premier lot
+              if (freshDossier.consultation_alloti && typeof getLotsByDossier === "function") {
+                const lotsCmd = (getLotsByDossier(freshDossier.id) || []).filter((l) => parseFloat(l.montant_commande) > 0);
+                if (lotsCmd.length === 1) {
+                  return {
+                    montant: parseFloat(lotsCmd[0].montant_commande),
+                    devise: lotsCmd[0].devise_commande || freshDossier.devise_commande || "€",
+                    source: `Montant Cmd (Lot ${lotsCmd[0].lot_numero || ""})`.trim()
+                  };
+                } else if (lotsCmd.length > 1) {
+                  const devRef = lotsCmd[0].devise_commande || freshDossier.devise_commande || "€";
+                  const totalLots = lotsCmd.filter((l) => (l.devise_commande || devRef) === devRef).reduce((s, l) => s + (parseFloat(l.montant_commande) || 0), 0);
+                  if (totalLots > 0) {
+                    return { montant: totalLots, devise: devRef, source: "Montant Cmd" };
+                  }
+                }
+              }
+            }
+            return { montant: 0, devise: freshDossier?.devise_commande || "€", source: "" };
+          }
+
+          // Mode par défaut (Sofraico) : Devis fournisseur -> Proforma -> Commande
           if (fournItem && parseFloat(fournItem.montant) > 0) {
             return {
               montant: parseFloat(fournItem.montant),
@@ -24755,11 +26524,10 @@ if (dossier.charge_dossier && dossier.charge_dossier !== "À définir") {
               source: "Devis fourn."
             };
           }
-          if (dossier) {
-            // 1. Dernière révision proforma (du lot si applicable, sinon du dossier)
+          if (freshDossier) {
             const lotIdTarget = fournItem ? (fournItem.lot_id || null) : null;
             const revs = (revisionsData || [])
-              .filter((r) => String(r.dossier_id) === String(dossier.id) && (lotIdTarget ? String(r.lot_id) === String(lotIdTarget) : true))
+              .filter((r) => String(r.dossier_id) === String(freshDossier.id) && (lotIdTarget ? String(r.lot_id) === String(lotIdTarget) : true))
               .slice()
               .sort((a, b) => (parseInt(b.revision_num, 10) || 0) - (parseInt(a.revision_num, 10) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0));
             if (revs.length > 0 && parseFloat(revs[0].montant) > 0) {
@@ -24769,11 +26537,10 @@ if (dossier.charge_dossier && dossier.charge_dossier !== "À définir") {
                 source: "Proforma"
               };
             }
-            // 2. Montant commande du dossier
-            if (parseFloat(dossier.montant_commande) > 0) {
+            if (parseFloat(freshDossier.montant_commande) > 0) {
               return {
-                montant: parseFloat(dossier.montant_commande),
-                devise: dossier.devise_commande || "DA",
+                montant: parseFloat(freshDossier.montant_commande),
+                devise: freshDossier.devise_commande || "DA",
                 source: "Commande"
               };
             }
@@ -24781,8 +26548,8 @@ if (dossier.charge_dossier && dossier.charge_dossier !== "À définir") {
           return { montant: 0, devise: "€", source: "" };
         }
 
-        function _creerBlocPourcentageAuto({ dossier, fournItem, currentVal, currentDev, disabled, onComputed }) {
-          const base = _getBaseCalculPourcentage(dossier, fournItem);
+        function _creerBlocPourcentageAuto({ dossier, fournItem, currentVal, currentDev, disabled, onComputed, baseMode = "default" }) {
+          const base = _getBaseCalculPourcentage(dossier, fournItem, baseMode);
           const wrap = document.createElement("div");
           wrap.style.cssText = "display:flex; align-items:center; gap:4px; margin-top:2px;";
 
@@ -24793,7 +26560,9 @@ if (dossier.charge_dossier && dossier.charge_dossier !== "À définir") {
           inpPct.placeholder = "% auto";
           inpPct.title = base.montant > 0
             ? `Saisir un % pour calculer automatiquement sur ${fmtMontantBilan(base.montant, 2)} ${base.devise} (${base.source})`
-            : "Saisissez d'abord un montant Devis fournisseur, Proforma ou Commande pour le calcul automatique par %";
+            : (baseMode === "commande"
+                ? "Saisissez d'abord le Montant de la commande pour le calcul automatique par %"
+                : "Saisissez d'abord un montant Devis fournisseur, Proforma ou Commande pour le calcul automatique par %");
           inpPct.className = "input-smart";
           inpPct.style.cssText = "width:74px; min-width:74px; font-size:0.72rem; padding:3px 6px; background:#f0f9ff; border-color:#bae6fd; color:#0369a1; font-weight:700;";
           if (disabled) inpPct.disabled = true;
@@ -24821,12 +26590,16 @@ if (dossier.charge_dossier && dossier.charge_dossier !== "À définir") {
               if (raw === "") return;
               const pct = parseFloat(raw);
               if (!isFinite(pct) || pct < 0) return;
-              const freshBase = _getBaseCalculPourcentage(dossier, fournItem);
+              const freshBase = _getBaseCalculPourcentage(dossier, fournItem, baseMode);
               if (freshBase.montant <= 0) {
-                alert("⚠️ Aucun montant de base trouvé (Devis fournisseur, Proforma ou Commande) pour calculer automatiquement ce pourcentage.");
+                alert(baseMode === "commande"
+                  ? "⚠️ Saisissez d'abord le Montant de la commande dans la case « Montant commande » pour calculer automatiquement ce pourcentage."
+                  : "⚠️ Aucun montant de base trouvé (Devis fournisseur, Proforma ou Commande) pour calculer automatiquement ce pourcentage.");
                 return;
               }
               const computed = Math.round(freshBase.montant * (pct / 100) * 100) / 100;
+              hintSpan.textContent = `(${freshBase.source})`;
+              if (!hintSpan.parentNode) wrap.appendChild(hintSpan);
               onComputed(computed, freshBase.devise, pct);
             };
           }
@@ -29163,6 +30936,7 @@ else if (colId === "nom_projet") {
                   currentVal: f.marge || 0,
                   currentDev: f.marge_devise || "€",
                   disabled: margeDisabled,
+                  baseMode: "commande",
                   onComputed: async (computed, dev) => {
                     inp.value = computed;
                     selDev.value = dev;
@@ -29251,6 +31025,7 @@ else if (colId === "nom_projet") {
                   currentVal: dossier.marge_dossier || 0,
                   currentDev: dossier.marge_devise || "€",
                   disabled: margeDosDisabled,
+                  baseMode: "commande",
                   onComputed: async (computed, dev) => {
                     inp.value = computed;
                     selDev.value = dev;
@@ -29323,6 +31098,7 @@ else if (colId === "nom_projet") {
                   currentVal: f.commission || 0,
                   currentDev: f.commission_devise || "€",
                   disabled: commDisabled,
+                  baseMode: "commande",
                   onComputed: async (computed, dev) => {
                     inp.value = computed;
                     selDev.value = dev;
@@ -29411,6 +31187,7 @@ else if (colId === "nom_projet") {
                   currentVal: dossier.commission_partenaire || 0,
                   currentDev: dossier.commission_devise || "€",
                   disabled: commDosDisabled,
+                  baseMode: "commande",
                   onComputed: async (computed, dev) => {
                     inp.value = computed;
                     selDev.value = dev;

@@ -328,6 +328,14 @@
               #comparatifDinarCard { border-color: #fcd34d; border-top-color: #d97706; background: linear-gradient(180deg, #ffffff 0%, #fffbf0 100%); }
               #comparatifEuroCard { border-color: #7dd3fc; border-top-color: #0284c7; background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%); }
               #comparatifDollarCard { border-color: #86efac; border-top-color: #16a34a; background: linear-gradient(180deg, #ffffff 0%, #f2fef5 100%); }
+              #chartEtatPartenaireDivCard { border-color: #c4b5fd; border-top-color: #7c3aed; background: linear-gradient(180deg, #ffffff 0%, #f8f5ff 100%); grid-column: span 12; }
+              #chartEtatPartenaireDivTable { padding: 12px; background: #f5f3ff; border: 1.5px solid #ddd6fe; border-radius: 12px; }
+              .bilan-kpi-grid-7 { display: grid; grid-template-columns: 0.60fr 0.62fr 1.02fr 0.90fr 1.22fr 1.04fr 1.44fr; gap: 7px; align-items: stretch; }
+              .bilan-kpi-grid-5 { display: grid; grid-template-columns: 0.78fr 0.82fr 1.12fr 1.05fr 1.28fr; gap: 10px; align-items: stretch; }
+              .bilan-kpi-card-one { border-radius: 10px; padding: 8px 8px; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+              .bilan-kpi-card-one > div:last-child { min-width: 0; flex: 1; }
+              .bilan-kpi-card-focus { background: #00529c !important; border: 2px solid #003d75 !important; box-shadow: 0 6px 18px rgba(0, 82, 156, 0.28); color: #ffffff !important; }
+              @media (max-width: 1024px) { .bilan-kpi-grid-7, .bilan-kpi-grid-5 { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); } }
               #comparatifEvolutionAnnuelleCard { border-color: #c4b5fd; border-top-color: #7c3aed; background: linear-gradient(180deg, #ffffff 0%, #f8f5ff 100%); }
               #fournisseursStatsCard { border-color: #5eead4; border-top-color: #0f766e; background: linear-gradient(180deg, #ffffff 0%, #f0fdfa 100%); }
               #nbDossiersFournisseurCard { border-color: #fdba74; border-top-color: #ea580c; background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%); }
@@ -442,6 +450,7 @@
                   #sousDivisionStatsCard,
                   #comparatifEuroCard,
                   #comparatifDollarCard,
+                  #chartEtatPartenaireDivCard,
                   #typePrestationChartCard,
                   #typeConsultationChartCard {
                       grid-column: span 1 !important;
@@ -2721,6 +2730,22 @@
               <i class="fas fa-dollar-sign" style="background:#dcfce7; color:#15803d;"></i> Comparatif Proformas vs Offres Budgétaires vs Commandes 2026 vs Marge ($)
             </h4>
             <canvas id="chartComparatifDollar" style="height: 280px"></canvas>
+          </div>
+
+          <!-- GRAPHE CERCLE + TABLEAU ÉTAT DES DOSSIERS PARTENAIRES (O&G, Water, Industrie, EPC uniquement — Projet exclu) -->
+          <div class="stat-card" id="chartEtatPartenaireDivCard" style="display: none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:2px solid #ddd6fe;">
+              <h4 id="chartEtatPartenaireDivTitle" style="margin:0; border:none; padding:0;">
+                <i class="fas fa-chart-pie" style="background:#ede9fe; color:#6d28d9;"></i> Nombre de dossiers Partenaires par état
+              </h4>
+              <span id="chartEtatPartenaireDivTotalBadge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #c4b5fd; padding:4px 12px; border-radius:12px; font-size:0.75rem; font-weight:800;">Total : 0 dossier</span>
+            </div>
+            <div style="display:grid; grid-template-columns:minmax(220px, 1fr) minmax(260px, 1.25fr); gap:20px; align-items:center;">
+              <div style="height:235px; position:relative;">
+                <canvas id="chartEtatPartenaireDiv"></canvas>
+              </div>
+              <div id="chartEtatPartenaireDivTable" style="overflow-x:auto;"></div>
+            </div>
           </div>
 
           <!-- 3.a VENTILATION DES COMMANDES 2026 : TYPE DE CONSULTATION & SOUS-DIVISION / SECTEUR (Juste sous le comparatif $) -->
@@ -9022,6 +9047,320 @@ return formatDateISO(date);
         // ============================================================
         // 📈 COMPARATIF RÉVISION VS COMMANDE VS COMMISSION (STCCO & PARTENAIRE)
         // ============================================================
+        const DIVISIONS_COMM_PARTENAIRE_EUR = ["O&G", "Water", "Industrie", "EPC"]; // Projet strictement exclu
+
+        function estDivisionAvecCommPartenaire(divName) {
+          if (!divName) return false;
+          const canon = typeof getLibelleDivisionCanonique === "function"
+            ? getLibelleDivisionCanonique(divName)
+            : String(divName).trim();
+          return DIVISIONS_COMM_PARTENAIRE_EUR.some((x) => normaliserDivision(x) === normaliserDivision(canon));
+        }
+
+        function calculerCommissionsPartenairesDivision2026(divName) {
+          const empty = {
+            division: divName || "",
+            nbDossiersCmd2026: 0,
+            margeEuro: 0,
+            commissionEuro: 0,
+            totalCommEuro: 0,
+            totalCommDA: 0,
+            cmdPartEuro: 0,
+            tauxCommPct: 0,
+            dossiersPartenairesScope: []
+          };
+          if (!divName || !estDivisionAvecCommPartenaire(divName)) return empty;
+
+          const targetDivNorm = normaliserDivision(divName);
+          const rawSource = Array.isArray(dossiers) && dossiers.length > 0 ? dossiers : (dossiersFiltres || []);
+          const visiblePart = rawSource.filter((d) => {
+            if (!d) return false;
+            if (typeof dossierVisiblePourUtilisateur === "function" && !dossierVisiblePourUtilisateur(d)) return false;
+            if (!isDossierPartenaire(d) && d.type_dossier !== "Partenaire") return false;
+            return normaliserDivision(d.division) === targetDivNorm;
+          });
+
+          const parseNumClean = (val) => {
+            if (val === null || val === undefined || val === "") return 0;
+            if (typeof val === "number") return isNaN(val) ? 0 : val;
+            const n = parseFloat(String(val).replace(/\s+/g, "").replace(",", "."));
+            return isNaN(n) ? 0 : n;
+          };
+
+          const toEuro = (val, devRaw) => {
+            const mt = parseNumClean(val);
+            if (!mt) return 0;
+            const dv = String(devRaw || "€").trim().toUpperCase();
+            if (dv === "€" || dv === "EUR" || dv === "EURO") return mt;
+            if (dv === "$" || dv === "USD" || dv === "DOLLAR") return (mt * 138) / 156;
+            return mt / 156; // DA -> €
+          };
+
+          const isCmdOuCloture2026 = (d) => {
+            const et = String(d.etat || "")
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .trim();
+            if (et !== "commande" && et !== "cloture") return false;
+
+            const datesStr = [d.date_commande, d.date_reception_com]
+              .filter(Boolean)
+              .map((v) => String(v).trim());
+            if (datesStr.length > 0) {
+              return datesStr.some((s) => s.includes("2026"));
+            }
+
+            const cmd = (typeof commandesListe !== "undefined" && Array.isArray(commandesListe))
+              ? commandesListe.find((c) => c.dossier_id === d.id || (c.dossier_ref && c.dossier_ref === d.ref))
+              : null;
+            if (cmd) {
+              const cmdDates = [cmd.date_commande, cmd.date_reception_stcco, cmd.date_envoi_commande]
+                .filter(Boolean)
+                .map((v) => String(v).trim());
+              if (cmdDates.length > 0) {
+                return cmdDates.some((s) => s.includes("2026"));
+              }
+            }
+            return isDossier2026(d);
+          };
+
+          let nbDossiersCmd2026 = 0;
+          let margeEuro = 0;
+          let commissionEuro = 0;
+          let cmdPartEuro = 0;
+          const dossiersPartenairesScope = [];
+
+          visiblePart.forEach((d) => {
+            const cmd2026 = isCmdOuCloture2026(d);
+            if (isDossier2026(d) || cmd2026) {
+              dossiersPartenairesScope.push({ ...d, _isAncienCmd2026: !isDossier2026(d) && cmd2026 });
+            }
+            if (!cmd2026) return;
+
+            nbDossiersCmd2026++;
+
+            // Montant commande partenaire en € (pour calcul du taux de commission %)
+            const cmdMt = calculerMontantCommandeDossier(d, true);
+            cmdPartEuro += (cmdMt.euro || 0) + ((cmdMt.dollar || 0) * 138) / 156 + ((cmdMt.daNatif || 0) / 156);
+
+            // Somme Marge + Commission du dossier (lots / fournisseurs / niveau dossier) convertis en €
+            let dosMargeEur = 0;
+            let dosCommEur = 0;
+
+            if (d.consultation_alloti && typeof getLotsByDossier === "function") {
+              const lots = getLotsByDossier(d.id) || [];
+              lots.forEach((lot) => {
+                const dfLot = (fournisseursLies || []).filter((f) => f.lot_id === lot.id);
+                let hasFM = false, hasFC = false;
+                dfLot.forEach((f) => {
+                  if (parseNumClean(f.marge) > 0) { hasFM = true; dosMargeEur += toEuro(f.marge, f.marge_devise || "€"); }
+                  if (parseNumClean(f.commission) > 0) { hasFC = true; dosCommEur += toEuro(f.commission, f.commission_devise || "€"); }
+                });
+                const lotM = parseNumClean(lot.marge_dossier || lot.marge);
+                if (!hasFM && lotM > 0) {
+                  dosMargeEur += toEuro(lotM, lot.marge_devise || "€");
+                }
+                const lotC = parseNumClean(lot.commission || lot.commission_partenaire);
+                if (!hasFC && lotC > 0) {
+                  dosCommEur += toEuro(lotC, lot.commission_devise || "€");
+                }
+              });
+            } else {
+              const dfDos = (fournisseursLies || []).filter((f) => String(f.dossier_id) === String(d.id));
+              let hasFM = false, hasFC = false;
+              dfDos.forEach((f) => {
+                if (parseNumClean(f.marge) > 0) { hasFM = true; dosMargeEur += toEuro(f.marge, f.marge_devise || "€"); }
+                if (parseNumClean(f.commission) > 0) { hasFC = true; dosCommEur += toEuro(f.commission, f.commission_devise || "€"); }
+              });
+              const dM = parseNumClean(d.marge_dossier || d.marge);
+              if (!hasFM && dM > 0) {
+                dosMargeEur += toEuro(dM, d.marge_devise || "€");
+              }
+              const dC = parseNumClean(d.commission_partenaire || d.commission);
+              if (!hasFC && dC > 0) {
+                dosCommEur += toEuro(dC, d.commission_devise || "€");
+              }
+            }
+
+            margeEuro += dosMargeEur;
+            commissionEuro += dosCommEur;
+          });
+
+          const totalCommEuro = margeEuro + commissionEuro;
+          const totalCommDA = totalCommEuro * 156;
+          const tauxCommPct = cmdPartEuro > 0 ? (totalCommEuro / cmdPartEuro) * 100 : 0;
+
+          return {
+            division: divName,
+            nbDossiersCmd2026,
+            margeEuro,
+            commissionEuro,
+            totalCommEuro,
+            totalCommDA,
+            cmdPartEuro,
+            tauxCommPct,
+            dossiersPartenairesScope
+          };
+        }
+
+        function calculerTotalCommissionsPartenaires4Divisions() {
+          let margeEuro = 0, commissionEuro = 0, totalCommEuro = 0, totalCommDA = 0, nbDossiersCmd2026 = 0;
+          DIVISIONS_COMM_PARTENAIRE_EUR.forEach((dv) => {
+            const r = calculerCommissionsPartenairesDivision2026(dv);
+            margeEuro += r.margeEuro;
+            commissionEuro += r.commissionEuro;
+            totalCommEuro += r.totalCommEuro;
+            totalCommDA += r.totalCommDA;
+            nbDossiersCmd2026 += r.nbDossiersCmd2026;
+          });
+          return { margeEuro, commissionEuro, totalCommEuro, totalCommDA, nbDossiersCmd2026 };
+        }
+
+        function rendreGrapheEtatPartenairesDivision(divName, partStats) {
+          const card = document.getElementById("chartEtatPartenaireDivCard");
+          const topEtatH4 = document.querySelector("#chartEtatCard h4");
+          if (topEtatH4) {
+            topEtatH4.innerHTML = (divName && estDivisionAvecCommPartenaire(divName) && partStats)
+              ? `<i class="fas fa-chart-pie" style="background:#d1fae5; color:#047857;"></i> Nombre de dossiers STCCo par état`
+              : `<i class="fas fa-chart-pie" style="background:#d1fae5; color:#047857;"></i> Nombre de dossiers par état`;
+          }
+          if (!card) return;
+          if (!divName || !estDivisionAvecCommPartenaire(divName) || !partStats) {
+            card.style.display = "none";
+            if (charts.etatPartenaireDiv) {
+              try { charts.etatPartenaireDiv.destroy(); } catch (_) {}
+              charts.etatPartenaireDiv = null;
+            }
+            return;
+          }
+
+          card.style.display = "block";
+          const titleEl = document.getElementById("chartEtatPartenaireDivTitle");
+          const badgeEl = document.getElementById("chartEtatPartenaireDivTotalBadge");
+          const tblEl = document.getElementById("chartEtatPartenaireDivTable");
+          const canvas = document.getElementById("chartEtatPartenaireDiv");
+
+          const listP = partStats.dossiersPartenairesScope || [];
+          const nb2026 = listP.filter((d) => !d._isAncienCmd2026).length;
+          const nbAnt = listP.filter((d) => !!d._isAncienCmd2026).length;
+
+          if (titleEl) {
+            titleEl.innerHTML = `<i class="fas fa-chart-pie" style="background:#ede9fe; color:#6d28d9;"></i> Nombre de dossiers Partenaires par état — Division ${escapeHtml(divName)}`;
+          }
+          if (badgeEl) {
+            badgeEl.textContent = nbAnt > 0
+              ? `Total : ${nb2026} dos. 2026 (+${nbAnt} ant.)`
+              : `Total : ${listP.length} dossier${listP.length > 1 ? "s" : ""}`;
+          }
+
+          const etatOrder = ["en cours", "soumis", "commande", "clôturé", "perdu", "annulé", "infructueux", "en attente"];
+          const etatColorMap = {
+            "en cours": "#3b82f6",
+            "soumis": "#f59e0b",
+            "commande": "#10b981",
+            "clôturé": "#0284c7",
+            "perdu": "#ef4444",
+            "annulé": "#94a3b8",
+            "infructueux": "#64748b",
+            "en attente": "#8b5cf6"
+          };
+          const countsMap = new Map();
+          listP.forEach((d) => {
+            const raw = String(d.etat || "en cours").trim();
+            const normEt = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            const key = normEt === "cloture" ? "clôturé" : raw.toLowerCase();
+            countsMap.set(key, (countsMap.get(key) || 0) + 1);
+          });
+
+          const labels = [];
+          const dataVals = [];
+          const colors = [];
+          etatOrder.forEach((k) => {
+            if (countsMap.has(k)) {
+              labels.push(k.charAt(0).toUpperCase() + k.slice(1));
+              dataVals.push(countsMap.get(k));
+              colors.push(etatColorMap[k] || "#6366f1");
+              countsMap.delete(k);
+            }
+          });
+          countsMap.forEach((cnt, k) => {
+            labels.push(k.charAt(0).toUpperCase() + k.slice(1));
+            dataVals.push(cnt);
+            colors.push("#6366f1");
+          });
+
+          const totalSum = dataVals.reduce((a, b) => a + b, 0);
+
+          if (canvas && typeof Chart !== "undefined") {
+            if (charts.etatPartenaireDiv) {
+              try { charts.etatPartenaireDiv.destroy(); } catch (_) {}
+            }
+            const isEmpty = totalSum === 0;
+            charts.etatPartenaireDiv = new Chart(canvas, {
+              type: "doughnut",
+              data: {
+                labels: isEmpty ? ["Aucun dossier Partenaire"] : labels,
+                datasets: [{
+                  data: isEmpty ? [1] : dataVals,
+                  backgroundColor: isEmpty ? ["#e2e8f0"] : colors,
+                  borderWidth: 2,
+                  borderColor: "#ffffff"
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "58%",
+                plugins: {
+                  legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 10, weight: "600" }, padding: 8 } },
+                  tooltip: {
+                    callbacks: {
+                      label: (ctx) => isEmpty ? " 0 dossier Partenaire" : ` ${ctx.label} : ${ctx.raw} (${totalSum > 0 ? ((ctx.raw / totalSum) * 100).toFixed(1) : "0.0"}%)`
+                    }
+                  }
+                }
+              }
+            });
+          }
+
+          if (tblEl) {
+            const rowsHtml = totalSum === 0
+              ? `<tr><td colspan="3" style="padding:14px; text-align:center; color:#94a3b8; font-weight:600;">Aucun dossier Partenaire enregistré dans cette division.</td></tr>`
+              : labels.map((lbl, idx) => {
+                  const cnt = dataVals[idx] || 0;
+                  const pct = totalSum > 0 ? ((cnt / totalSum) * 100).toFixed(1) : "0.0";
+                  const col = colors[idx % colors.length];
+                  return `<tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:5px 8px; font-weight:600; color:#1e293b; display:flex; align-items:center; gap:7px;">
+                      <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${col}; flex-shrink:0;"></span>${escapeHtml(lbl)}
+                    </td>
+                    <td style="padding:5px 8px; text-align:center; font-weight:800; color:#5b21b6;">${cnt}</td>
+                    <td style="padding:5px 8px; text-align:right; font-weight:600; color:#64748b;">${pct}%</td>
+                  </tr>`;
+                }).join("");
+
+            tblEl.innerHTML = `
+              <table style="width:100%; border-collapse:collapse; font-size:0.74rem; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#ffffff;">
+                <thead>
+                  <tr style="background:#f5f3ff; color:#5b21b6; font-weight:800; border-bottom:1px solid #ddd6fe;">
+                    <th style="padding:6px 8px; text-align:left;">État du dossier Partenaire</th>
+                    <th style="padding:6px 8px; text-align:center;">Nb dossiers</th>
+                    <th style="padding:6px 8px; text-align:right;">Part (%)</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot>
+                  <tr style="background:#ede9fe; font-weight:800; color:#5b21b6; border-top:2px solid #c4b5fd;">
+                    <td style="padding:6px 8px;">TOTAL DOSSIERS PARTENAIRES</td>
+                    <td style="padding:6px 8px; text-align:center;">${totalSum}</td>
+                    <td style="padding:6px 8px; text-align:right;">100%</td>
+                  </tr>
+                </tfoot>
+              </table>`;
+          }
+        }
+
         function updateComparatifRevCommandeVsCommission(dossiersStats) {
           const isPartenaire = currentStatsType === "Partenaire";
           const isGlobalSTCCo = (currentStatsType === "STCCo" || !currentStatsType) && !currentDivision;
@@ -9052,17 +9391,26 @@ return formatDateISO(date);
               const h4 = dinarCard.querySelector("h4");
               if (h4) h4.innerHTML = '<i class="fas fa-chart-line"></i> Comparatif Proformas vs Commandes 2026 vs Marge (Unité : DA uniquement)';
             }
+            const _isDivPartSpec = !!currentDivision && estDivisionAvecCommPartenaire(currentDivision);
             if (euroCard) {
-              euroCard.style.display = "block";
-              euroCard.style.gridColumn = "span 6";
-              const h4 = euroCard.querySelector("h4");
-              if (h4) h4.innerHTML = '<i class="fas fa-euro-sign"></i> Comparatif Proformas vs Commandes 2026 vs Marge (Unité : € uniquement)';
+              if (_isDivPartSpec) {
+                euroCard.style.display = "none";
+              } else {
+                euroCard.style.display = "block";
+                euroCard.style.gridColumn = "span 6";
+                const h4 = euroCard.querySelector("h4");
+                if (h4) h4.innerHTML = '<i class="fas fa-euro-sign"></i> Comparatif Proformas vs Commandes 2026 vs Marge (Unité : € uniquement)';
+              }
             }
             if (dollarCard) {
               dollarCard.style.display = "block";
-              dollarCard.style.gridColumn = "span 6";
+              dollarCard.style.gridColumn = _isDivPartSpec ? "span 12" : "span 6";
               const h4 = dollarCard.querySelector("h4");
-              if (h4) h4.innerHTML = '<i class="fas fa-dollar-sign"></i> Comparatif Proformas vs Commandes 2026 vs Marge (Unité : $ uniquement)';
+              if (h4) {
+                h4.innerHTML = _isDivPartSpec
+                  ? `<i class="fas fa-handshake" style="background:#ede9fe; color:#6d28d9;"></i> Commissions Dossiers Partenaires 2026 — ${escapeHtml(getLibelleDivisionCanonique(currentDivision))} (€)`
+                  : '<i class="fas fa-dollar-sign"></i> Comparatif Proformas vs Commandes 2026 vs Marge (Unité : $ uniquement)';
+              }
             }
           }
 
@@ -9298,7 +9646,13 @@ return formatDateISO(date);
           // B. GRAPHIQUE EURO (€ NATIF UNIQUEMENT)
           // ==========================================
           const chartEuro = document.getElementById("chartComparatifEuro");
-          if (chartEuro) {
+          const _hideEuroForDiv = !isPartenaire && !!currentDivision && estDivisionAvecCommPartenaire(currentDivision);
+          if (_hideEuroForDiv) {
+            if (charts.comparatifEuro) {
+              try { charts.comparatifEuro.destroy(); } catch (_) {}
+              charts.comparatifEuro = null;
+            }
+          } else if (chartEuro) {
             if (charts.comparatifEuro) charts.comparatifEuro.destroy();
 
             const datasetsEuro = [
@@ -9389,10 +9743,88 @@ return formatDateISO(date);
           }
 
           // ==========================================
-          // C. GRAPHIQUE DOLLAR ($ NATIF UNIQUEMENT)
+          // C. GRAPHIQUE DOLLAR ($ NATIF) OU COMMISSIONS PARTENAIRES (€) POUR O&G, WATER, INDUSTRIE, EPC
           // ==========================================
+          const isDivPartSpec = !isPartenaire && !!currentDivision && estDivisionAvecCommPartenaire(currentDivision);
+          const partDivCanon = isDivPartSpec ? getLibelleDivisionCanonique(currentDivision) : null;
+          const partDivStats = isDivPartSpec ? calculerCommissionsPartenairesDivision2026(partDivCanon) : null;
+          rendreGrapheEtatPartenairesDivision(partDivCanon, partDivStats);
+
           const chartDollar = document.getElementById("chartComparatifDollar");
-          if (chartDollar) {
+          if (chartDollar && isDivPartSpec && partDivStats) {
+            if (charts.comparatifDollar) {
+              try { charts.comparatifDollar.destroy(); } catch (_) {}
+              charts.comparatifDollar = null;
+            }
+
+            if (typeof Chart !== "undefined") {
+              charts.comparatifDollar = new Chart(chartDollar, {
+                type: "bar",
+                data: {
+                  labels: [`Dossiers Partenaires 2026 (${partDivCanon})`],
+                  datasets: [
+                    {
+                      label: "Marge Partenaires (€)",
+                      data: [Number((partDivStats.margeEuro || 0).toFixed(2))],
+                      backgroundColor: "#0284c7",
+                      borderRadius: 6
+                    },
+                    {
+                      label: "Commission Partenaires (€)",
+                      data: [Number((partDivStats.commissionEuro || 0).toFixed(2))],
+                      backgroundColor: "#7c3aed",
+                      borderRadius: 6
+                    },
+                    {
+                      label: "Total Marge + Commission (€)",
+                      data: [Number((partDivStats.totalCommEuro || 0).toFixed(2))],
+                      backgroundColor: "#10b981",
+                      borderRadius: 6
+                    }
+                  ]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { position: "top" },
+                    tooltip: {
+                      callbacks: {
+                        label: (ctx) => ` ${ctx.dataset.label}: ${fmtMontantBilan(ctx.raw, 2)} €`
+                      }
+                    }
+                  },
+                  scales: {
+                    y: {
+                      beginAtZero: true,
+                      ticks: { callback: (v) => fmtMontantBilan(v, 0) + " €" }
+                    }
+                  }
+                }
+              });
+            }
+
+            if (dollarCard) {
+              let badge = dollarCard.querySelector(".dollar-kpi-badges");
+              if (!badge) {
+                badge = document.createElement("div");
+                badge.className = "dollar-kpi-badges";
+                badge.style.cssText = "display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #f1f5f9; justify-content:center;";
+                dollarCard.appendChild(badge);
+              }
+              badge.innerHTML = `
+                <span style="background:#f5f3ff; border:1px solid #c4b5fd; border-radius:6px; padding:4px 8px; font-size:0.72rem; color:#5b21b6; font-weight:800;">
+                  Total Commissions Part. : ${fmtMontantBilan(partDivStats.totalCommEuro, 2)} €
+                </span>
+                <span style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:6px; padding:4px 8px; font-size:0.72rem; color:#047857; font-weight:800;">
+                  Équivalent Chiffre Global (×156) : ${fmtMontantBilan(partDivStats.totalCommDA, 2)} DA
+                </span>
+                <span style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:4px 8px; font-size:0.72rem; color:#1d4ed8; font-weight:700;">
+                  Taux moyen : ${partDivStats.tauxCommPct.toFixed(1)}% (${partDivStats.nbDossiersCmd2026} dos. cmd/clôturés 2026)
+                </span>
+              `;
+            }
+          } else if (chartDollar) {
             if (charts.comparatifDollar) charts.comparatifDollar.destroy();
 
             const datasetsDollar = [
@@ -11222,6 +11654,26 @@ return formatDateISO(date);
         // ============================================================
         // 📊 PERFORMANCE PAR DIVISION (STCCO EN DA / PARTENAIRES EN € & $)
         // ============================================================
+        function calculerCommandes2026DivisionSTCCoDA(division = null) {
+          const divCanon = division ? getLibelleDivisionCanonique(division) : null;
+          const list = getDossiersForStats("STCCo", divCanon);
+          let totalAllDA = 0, total2026DA = 0, totalAnciensDA = 0, nbCmd = 0;
+          (list || []).forEach((d) => {
+            if (!d) return;
+            if (isDossierPartenaire(d) || (d.type_dossier && d.type_dossier !== "STCCo")) return;
+            if (divCanon && normaliserDivision(getLibelleDivisionCanonique(d.division)) !== normaliserDivision(divCanon)) return;
+            if (isCommandePasseeEn2026(d)) {
+              const mtDA = calculerMontantCommandeDossier(d, false).da || 0;
+              totalAllDA += mtDA;
+              if (d._isAncienCmd2026) totalAnciensDA += mtDA;
+              else total2026DA += mtDA;
+              nbCmd++;
+            }
+          });
+          return { totalAllDA, total2026DA, totalAnciensDA, nbCmd };
+        }
+        window.calculerCommandes2026DivisionSTCCoDA = calculerCommandes2026DivisionSTCCoDA;
+
         function renderDivisionStats(dossiersList, currentType = "STCCo", selectedDivision = null) {
           const container = document.getElementById("divisionStatsList");
           if (!container) return;
@@ -11745,64 +12197,93 @@ return formatDateISO(date);
 
               </div>`;
           } else {
-            // 5 CARTES KPI STCCO EN DINARS (DA)
+            // CARTES KPI STCCO SUR UNE SEULE LIGNE — FOCUS SUR CHIFFRE GLOBAL 2026 (DA)
+            const isScopeAvecCommPart = (!activeDivCanon) || estDivisionAvecCommPartenaire(activeDivCanon);
+            const commPartScope = !isScopeAvecCommPart
+              ? { totalCommEuro: 0, totalCommDA: 0, nbDossiersCmd2026: 0, tauxCommPct: 0 }
+              : (activeDivCanon ? calculerCommissionsPartenairesDivision2026(activeDivCanon) : calculerTotalCommissionsPartenaires4Divisions());
+            const chiffreGlobalConsolideDA = totalCAGlobalAll + (commPartScope.totalCommDA || 0);
+
             kpiCardsHtml = `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-                
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:12px;">
-                  <div style="width:38px; height:38px; border-radius:8px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0;">
+              <div class="${isScopeAvecCommPart ? 'bilan-kpi-grid-7' : 'bilan-kpi-grid-5'}">
+
+                <div class="bilan-kpi-card-one" style="background:#f8fafc; border:1px solid #e2e8f0;">
+                  <div style="width:30px; height:30px; border-radius:7px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:0.86rem; flex-shrink:0;">
                     <i class="fas fa-folder-open"></i>
                   </div>
                   <div>
-                    <div style="font-size:0.66rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Dossiers Marchés 2026</div>
-                    <div style="font-size:1.25rem; font-weight:800; color:#0f172a; line-height:1.2;">${totalDossiers2026}</div>
-                    <div style="font-size:0.65rem; color:#64748b; font-weight:500;">Périmètre STCCo (hors part.)</div>
+                    <div style="font-size:0.59rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.3px;">Dossiers 2026</div>
+                    <div style="font-size:1.08rem; font-weight:800; color:#0f172a; line-height:1.15;">${totalDossiers2026}</div>
+                    <div style="font-size:0.57rem; color:#64748b; font-weight:500;">STCCo (hors part.)</div>
                   </div>
                 </div>
 
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:12px;">
-                  <div style="width:38px; height:38px; border-radius:8px; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0;">
+                <div class="bilan-kpi-card-one" style="background:#f8fafc; border:1px solid #e2e8f0;">
+                  <div style="width:30px; height:30px; border-radius:7px; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; font-size:0.86rem; flex-shrink:0;">
                     <i class="fas fa-check-circle"></i>
                   </div>
                   <div>
-                    <div style="font-size:0.66rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Total Commandes 2026</div>
-                    <div style="font-size:1.25rem; font-weight:800; color:#059669; line-height:1.2;">${totalCommandes2026 + totalCommandesAnciens}</div>
-                    <div style="font-size:0.65rem; color:#475569; font-weight:600; margin-top:2px;">${totalCommandes2026} dos. 2026 ${totalCommandesAnciens > 0 ? '<span style="background:#e0e7ff; color:#3730a3; padding:1px 6px; border-radius:4px; border:1px solid #c7d2fe; font-weight:700; margin-left:3px;">+ ' + totalCommandesAnciens + ' ant.</span>' : ''}</div>
+                    <div style="font-size:0.59rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.3px;">Nb Cmd 2026</div>
+                    <div style="font-size:1.08rem; font-weight:800; color:#059669; line-height:1.15;">${totalCommandes2026 + totalCommandesAnciens}</div>
+                    <div style="font-size:0.57rem; color:#475569; font-weight:600;">${totalCommandes2026} dos.${totalCommandesAnciens > 0 ? ' <span style="background:#e0e7ff; color:#3730a3; padding:0px 4px; border-radius:3px; font-weight:700;">+' + totalCommandesAnciens + ' ant.</span>' : ''}</div>
                   </div>
                 </div>
 
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:12px;">
-                  <div style="width:38px; height:38px; border-radius:8px; background:#eff6ff; color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0;">
+                <div class="bilan-kpi-card-one" style="background:#f8fafc; border:1px solid #e2e8f0;">
+                  <div style="width:30px; height:30px; border-radius:7px; background:#eff6ff; color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:0.86rem; flex-shrink:0;">
                     <i class="fas fa-file-invoice"></i>
                   </div>
                   <div>
-                    <div style="font-size:0.66rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Proformas Fournis (hors budg.)</div>
-                    <div style="font-size:1.15rem; font-weight:800; color:#0284c7; line-height:1.2;">${fmtMontantBilan(totalOffresGlobal2026, 2)} <span style="font-size:0.7rem; font-weight:700; color:#64748b;">DA</span></div>
-                    <div style="font-size:0.62rem; color:#64748b; font-weight:500;">Dernière rév. / somme lots (1€=156, 1$=138)</div>
+                    <div style="font-size:0.59rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.3px;">Proformas (hors budg.)</div>
+                    <div style="font-size:0.96rem; font-weight:800; color:#0284c7; line-height:1.15; white-space:nowrap;">${fmtMontantBilan(totalOffresGlobal2026, 2)} <span style="font-size:0.62rem; color:#64748b;">DA</span></div>
+                    <div style="font-size:0.56rem; color:#64748b;">1€=156 · 1$=138</div>
                   </div>
                 </div>
 
-                <div style="background:#f0fdfa; border:1px dashed #14b8a6; border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:12px;">
-                  <div style="width:38px; height:38px; border-radius:8px; background:#ccfbf1; color:#0f766e; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0;">
+                <div class="bilan-kpi-card-one" style="background:#f0fdfa; border:1px dashed #14b8a6;">
+                  <div style="width:30px; height:30px; border-radius:7px; background:#ccfbf1; color:#0f766e; display:flex; align-items:center; justify-content:center; font-size:0.86rem; flex-shrink:0;">
                     <i class="fas fa-calculator"></i>
                   </div>
                   <div>
-                    <div style="font-size:0.66rem; color:#0f766e; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">Offres Budgétaires (à part)</div>
-                    <div style="font-size:1.15rem; font-weight:800; color:#0f766e; line-height:1.2;">${fmtMontantBilan(totalBudgetGlobal2026, 2)} <span style="font-size:0.7rem; font-weight:700; color:#115e59;">DA</span></div>
-                    <div style="font-size:0.62rem; color:#0f766e; font-weight:600;">Exclues des graphes (${totalNbBudgetaire} dossier${totalNbBudgetaire > 1 ? 's' : ''})</div>
+                    <div style="font-size:0.59rem; color:#0f766e; font-weight:800; text-transform:uppercase; letter-spacing:0.3px;">Budgétaires</div>
+                    <div style="font-size:0.96rem; font-weight:800; color:#0f766e; line-height:1.15; white-space:nowrap;">${fmtMontantBilan(totalBudgetGlobal2026, 2)} <span style="font-size:0.62rem; color:#115e59;">DA</span></div>
+                    <div style="font-size:0.56rem; color:#0f766e; font-weight:600;">À part (${totalNbBudgetaire} dos.)</div>
                   </div>
                 </div>
 
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:12px;">
-                  <div style="width:38px; height:38px; border-radius:8px; background:#f5f3ff; color:#7c3aed; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0;">
+                <div class="bilan-kpi-card-one" style="background:#ecfdf5; border:1px solid #a7f3d0;">
+                  <div style="width:24px; height:24px; border-radius:6px; background:#d1fae5; color:#047857; display:flex; align-items:center; justify-content:center; font-size:0.76rem; flex-shrink:0;">
+                    <i class="fas fa-shopping-cart"></i>
+                  </div>
+                  <div>
+                    <div style="font-size:0.57rem; color:#065f46; font-weight:800; text-transform:uppercase; letter-spacing:0.25px;">Montant Cmd 2026 (DA)</div>
+                    <div style="font-size:0.88rem; font-weight:800; color:#047857; line-height:1.15; white-space:nowrap;">${fmtMontantBilan(totalCAGlobalAll, 2)} <span style="font-size:0.58rem; color:#065f46;">DA</span></div>
+                    <div style="font-size:0.55rem; color:#065f46; font-weight:600;">Hors comm.${totalCAAnciens > 0 ? ' (ant. +' + fmtMontantBilan(totalCAAnciens, 0) + ')' : ''}</div>
+                  </div>
+                </div>
+
+                ${isScopeAvecCommPart ? `
+                <div class="bilan-kpi-card-one" style="background:#f5f3ff; border:1px solid #c4b5fd;">
+                  <div style="width:30px; height:30px; border-radius:7px; background:#ede9fe; color:#6d28d9; display:flex; align-items:center; justify-content:center; font-size:0.86rem; flex-shrink:0;">
+                    <i class="fas fa-handshake"></i>
+                  </div>
+                  <div>
+                    <div style="font-size:0.59rem; color:#5b21b6; font-weight:800; text-transform:uppercase; letter-spacing:0.3px;">Comm. Partenaires (€)</div>
+                    <div style="font-size:0.98rem; font-weight:800; color:#6d28d9; line-height:1.15; white-space:nowrap;">${fmtMontantBilan(commPartScope.totalCommEuro, 2)} <span style="font-size:0.68rem;">€</span></div>
+                    <div style="font-size:0.56rem; color:#5b21b6; font-weight:700;">= ${fmtMontantBilan(commPartScope.totalCommDA, 0)} DA (×156)</div>
+                  </div>
+                </div>
+
+                <div class="bilan-kpi-card-one bilan-kpi-card-focus">
+                  <div style="width:36px; height:36px; border-radius:9px; background:rgba(250,204,21,0.2); color:#facc15; display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex-shrink:0; border:1px solid rgba(250,204,21,0.45);">
                     <i class="fas fa-coins"></i>
                   </div>
                   <div>
-                    <div style="font-size:0.66rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Montant Commandes Global 2026</div>
-                    <div style="font-size:1.15rem; font-weight:800; color:#7c3aed; line-height:1.2;">${fmtMontantBilan(totalCAGlobalAll, 2)} <span style="font-size:0.7rem; font-weight:700; color:#64748b;">DA</span></div>
-                    <div style="font-size:0.62rem; color:#4338ca; font-weight:600; margin-top:2px;">Dos. 2026 : ${fmtMontantBilan(totalCAGlobal2026, 2)} DA${totalCAAnciens > 0 ? ' · <span style="background:#e0e7ff; color:#3730a3; padding:1px 5px; border-radius:4px;">Ant. : +' + fmtMontantBilan(totalCAAnciens, 2) + ' DA</span>' : ''} (1€=156, 1$=138)</div>
+                    <div style="font-size:0.62rem; color:#fde047; font-weight:800; text-transform:uppercase; letter-spacing:0.45px;">★ Chiffre Global 2026 (DA)</div>
+                    <div style="font-size:1.14rem; font-weight:900; color:#ffffff; line-height:1.15; white-space:nowrap;">${fmtMontantBilan(chiffreGlobalConsolideDA, 2)} <span style="font-size:0.68rem; font-weight:700; color:#bfdbfe;">DA</span></div>
+                    <div style="font-size:0.57rem; color:#dbeafe; font-weight:600; margin-top:1px;">Cmd + Comm. converties (×156)</div>
                   </div>
-                </div>
+                </div>` : ''}
 
               </div>`;
           }
@@ -12670,7 +13151,7 @@ return formatDateISO(date);
                 totalProfUsd += prof.dollar;
               }
             }
-            if (!isDemandeBudgetaire(d) && isCommandePasseeEn2026(d)) {
+            if (isCommandePasseeEn2026(d)) {
               const cmd = calculerMontantCommandeDossier(d, targetType === "Partenaire");
               nbCommandes2026++;
               if (d._isAncienCmd2026) nbCmdAnc++; else nbCmdNouv++;
@@ -12724,7 +13205,7 @@ return formatDateISO(date);
                 if (isDemandeBudgetaire(d)) budgDA += p.da;
                 else profDA += p.da;
               }
-              if (!isDemandeBudgetaire(d) && isCommandePasseeEn2026(d)) {
+              if (isCommandePasseeEn2026(d)) {
                 nbC++;
                 cmdDA += calculerMontantCommandeDossier(d, targetType === "Partenaire").da;
               }
@@ -12737,8 +13218,15 @@ return formatDateISO(date);
           const imgType = snapCanvas("chartType");
           const imgEtat = snapCanvas("chartEtat");
           const imgCompDA = snapCanvas("chartComparatifDinar");
-          const imgCompEur = snapCanvas("chartComparatifEuro");
+          const pdfIsDivPartSpec = (targetType !== "Partenaire") && !!targetDivision && estDivisionAvecCommPartenaire(targetDivision);
+          const imgCompEur = pdfIsDivPartSpec ? "" : snapCanvas("chartComparatifEuro");
           const imgCompUsd = snapCanvas("chartComparatifDollar");
+          const imgEtatPartDiv = snapCanvas("chartEtatPartenaireDiv");
+          const pdfHasCommPart = (targetType !== "Partenaire") && (!targetDivision || estDivisionAvecCommPartenaire(targetDivision));
+          const pdfCommPart = !pdfHasCommPart
+            ? { totalCommEuro: 0, totalCommDA: 0, nbDossiersCmd2026: 0, tauxCommPct: 0 }
+            : (targetDivision ? calculerCommissionsPartenairesDivision2026(targetDivision) : calculerTotalCommissionsPartenaires4Divisions());
+          const pdfChiffreGlobalDA = totalCmdDA + (pdfCommPart.totalCommDA || 0);
           const imgEvo = snapCanvas("chartEvolutionAnnuelle");
           const imgObj = snapCanvas("chartObjectifVsRealise");
           const imgTypeCmd = snapCanvas("chartTypeConsultationAllDivisions");
@@ -12874,11 +13362,20 @@ return formatDateISO(date);
                     <div class="pdf-kpi-lbl">Proformas (Hors Budg.)</div>
                   </div>
                   <div class="pdf-kpi-card" style="border-top-color:#059669; background:#ecfdf5;">
-                    <div class="pdf-kpi-val" style="color:#047857; font-size:10.5px;">${fmtDA(totalCmdDA)}</div>
-                    <div class="pdf-kpi-lbl">Montant Commandes 2026</div>
+                    <div class="pdf-kpi-val" style="color:#047857; font-size:${pdfHasCommPart ? '9.5px' : '10.5px'};">${fmtDA(totalCmdDA)}</div>
+                    <div class="pdf-kpi-lbl">Montant Commandes 2026 (DA)</div>
                   </div>
+                  ${pdfHasCommPart ? `
+                  <div class="pdf-kpi-card" style="border-top-color:#7c3aed; background:#f5f3ff;">
+                    <div class="pdf-kpi-val" style="color:#6d28d9; font-size:9.5px;">${fmt(pdfCommPart.totalCommEuro, 2)} €</div>
+                    <div class="pdf-kpi-lbl">Comm. Part. (${fmtDA(pdfCommPart.totalCommDA)})</div>
+                  </div>
+                  <div class="pdf-kpi-card" style="border-top-color:#facc15; background:#00529c; border-color:#003d75; flex:1.35;">
+                    <div class="pdf-kpi-val" style="color:#ffffff; font-size:10.5px;">${fmtDA(pdfChiffreGlobalDA)}</div>
+                    <div class="pdf-kpi-lbl" style="color:#fde047;">★ Chiffre Global 2026 (DA)</div>
+                  </div>` : ""}
                   <div class="pdf-kpi-card" style="border-top-color:#0f766e; background:#f0fdfa;">
-                    <div class="pdf-kpi-val" style="color:#0f766e; font-size:10.5px;">${fmtDA(totalBudgetDA)}</div>
+                    <div class="pdf-kpi-val" style="color:#0f766e; font-size:${pdfHasCommPart ? '9.5px' : '10.5px'};">${fmtDA(totalBudgetDA)}</div>
                     <div class="pdf-kpi-lbl">Offres Budgétaires (${nbBudget})</div>
                   </div>
                 </div>
@@ -12950,7 +13447,7 @@ return formatDateISO(date);
             pagesHtml += `
               <div class="pdf-page-container">
                 <div>
-                  ${renderHeader("2. Comparatifs Financiers (DA / € / $), Évolution 2024–2026 & Objectif 2026")}
+                  ${renderHeader(pdfIsDivPartSpec ? "2. Comparatif DA, Commissions Partenaires (€), Évolution 2024–2026 & Objectif 2026" : "2. Comparatifs Financiers (DA / € / $), Évolution 2024–2026 & Objectif 2026")}
 
                   <div class="sec-title">Synthèse en Devises Natives (Proformas vs Offres Budgétaires vs Commandes 2026)</div>
                   <table class="pdf-tbl">
@@ -12966,7 +13463,10 @@ return formatDateISO(date);
                       <tr><td style="font-weight:700;">Dinars Algériens (DA natif)</td><td style="text-align:right;">${fmt(totalProfDANatif, 2)} DA</td><td style="text-align:right;">${fmt(totalBudgetDANatif, 2)} DA</td><td style="text-align:right; font-weight:800; color:#047857;">${fmt(totalCmdDANatif, 2)} DA</td></tr>
                       <tr><td style="font-weight:700;">Euros (€)</td><td style="text-align:right;">${fmt(totalProfEur, 2)} €</td><td style="text-align:right;">${fmt(totalBudgetEur, 2)} €</td><td style="text-align:right; font-weight:800; color:#0369a1;">${fmt(totalCmdEur, 2)} €</td></tr>
                       <tr><td style="font-weight:700;">Dollars ($)</td><td style="text-align:right;">${fmt(totalProfUsd, 2)} $</td><td style="text-align:right;">${fmt(totalBudgetUsd, 2)} $</td><td style="text-align:right; font-weight:800; color:#15803d;">${fmt(totalCmdUsd, 2)} $</td></tr>
-                      <tr class="total-row"><td>CONSOLIDÉ ÉQUIVALENT DA (1€=156, 1$=138)</td><td style="text-align:right;">${fmtDA(totalProfDA)}</td><td style="text-align:right;">${fmtDA(totalBudgetDA)}</td><td style="text-align:right;">${fmtDA(totalCmdDA)}</td></tr>
+                      <tr class="total-row"><td>TOTAL COMMANDES STCCo CONSOLIDÉ (DA — hors comm.)</td><td style="text-align:right;">${fmtDA(totalProfDA)}</td><td style="text-align:right;">${fmtDA(totalBudgetDA)}</td><td style="text-align:right;">${fmtDA(totalCmdDA)}</td></tr>
+                      ${pdfHasCommPart ? `
+                      <tr><td style="font-weight:700; color:#6d28d9;">Commissions Dossiers Partenaires 2026 (€ → ×156 DA)</td><td style="text-align:right; color:#6d28d9; font-weight:700;">${fmt(pdfCommPart.totalCommEuro, 2)} €</td><td style="text-align:right; color:#64748b;">${pdfCommPart.nbDossiersCmd2026} dos.</td><td style="text-align:right; font-weight:800; color:#6d28d9;">${fmtDA(pdfCommPart.totalCommDA)}</td></tr>
+                      <tr class="total-row" style="background:#dbeafe;"><td style="color:#1d4ed8;">CHIFFRE GLOBAL 2026 CONSOLIDÉ (Commandes DA + Commissions ×156)</td><td style="text-align:right;">—</td><td style="text-align:right;">—</td><td style="text-align:right; color:#1d4ed8;">${fmtDA(pdfChiffreGlobalDA)}</td></tr>` : ""}
                     </tbody>
                   </table>
 
@@ -12974,7 +13474,8 @@ return formatDateISO(date);
                     <div style="display:flex; gap:8px; margin-bottom:8px;">
                       ${imgCompDA ? `<div class="pdf-chart-box" style="flex:1;"><div style="font-size:8px;font-weight:800;color:#b45309;margin-bottom:3px;">Comparatif DA</div><img src="${imgCompDA}" style="max-width:100%;max-height:115px;object-fit:contain;"></div>` : ""}
                       ${imgCompEur ? `<div class="pdf-chart-box" style="flex:1;"><div style="font-size:8px;font-weight:800;color:#0369a1;margin-bottom:3px;">Comparatif €</div><img src="${imgCompEur}" style="max-width:100%;max-height:115px;object-fit:contain;"></div>` : ""}
-                      ${imgCompUsd ? `<div class="pdf-chart-box" style="flex:1;"><div style="font-size:8px;font-weight:800;color:#15803d;margin-bottom:3px;">Comparatif $</div><img src="${imgCompUsd}" style="max-width:100%;max-height:115px;object-fit:contain;"></div>` : ""}
+                      ${imgCompUsd ? `<div class="pdf-chart-box" style="flex:1;"><div style="font-size:8px;font-weight:800;color:${pdfIsDivPartSpec ? "#6d28d9" : "#15803d"};margin-bottom:3px;">${pdfIsDivPartSpec ? "Commissions Partenaires (€)" : "Comparatif $"}</div><img src="${imgCompUsd}" style="max-width:100%;max-height:115px;object-fit:contain;"></div>` : ""}
+                      ${(pdfIsDivPartSpec && imgEtatPartDiv) ? `<div class="pdf-chart-box" style="flex:1;"><div style="font-size:8px;font-weight:800;color:#6d28d9;margin-bottom:3px;">États Partenaires</div><img src="${imgEtatPartDiv}" style="max-width:100%;max-height:115px;object-fit:contain;"></div>` : ""}
                     </div>
                   ` : ""}
 
@@ -40760,8 +41261,23 @@ function buildManuelAideHTML() {
           });
 
           // ---- MÉTRIQUES COMMANDES (2026 + Reste à facturer global pour 2027) ----
+          // Source unique de vérité pour Commandes 2026 (STCCo sans commission) -> IDENTIQUE au Bilan Gestion Dossiers !
           let resteCommandesNonFactureesGlobalDA = 0;
           let cautionBonneExecHorsStccoDA = 0;
+
+          const _isPartenaireFin = (d) => {
+            if (!d) return false;
+            if (typeof window.isDossierPartenaire === "function" && window.isDossierPartenaire(d)) return true;
+            return String(d.type_dossier || "").trim().toLowerCase() === "partenaire";
+          };
+
+          const hasExactDossiersCmdHelper = (typeof window.calculerCommandes2026DivisionSTCCoDA === "function");
+          if (hasExactDossiersCmdHelper) {
+            try {
+              const exactCmd = window.calculerCommandes2026DivisionSTCCoDA(division || null);
+              cmdDossiers2026DA = Number(exactCmd?.totalAllDA) || 0;
+            } catch (_) {}
+          }
 
           cmdsScope.forEach((cmd) => {
             const dos = dosById.get(String(cmd.dossier_id)) || dosByRef.get(String(cmd.dossier_ref || "").trim());
@@ -40770,10 +41286,10 @@ function buildManuelAideHTML() {
             const dejaFactDA = factParCmdDA.get(String(cmd.id)) || 0;
             const resteCmdDA = Math.max(0, mtDA - dejaFactDA);
 
-            if (yrDos === 2026) {
+            if (!hasExactDossiersCmdHelper && yrDos === 2026 && !_isPartenaireFin(dos)) {
               cmdDossiers2026DA += mtDA;
             }
-            if (_norm(cmd.etat_commande) !== "annule" && _norm(cmd.etat_commande) !== "annulee") {
+            if (_norm(cmd.etat_commande) !== "annule" && _norm(cmd.etat_commande) !== "annulee" && !_isPartenaireFin(dos)) {
               resteCommandesNonFactureesGlobalDA += resteCmdDA;
             }
 
@@ -40785,15 +41301,15 @@ function buildManuelAideHTML() {
             }
           });
 
-          // Si aucun dossier 2026 dans commandesListe mais des dossiers 2026 en état commande/clôturé dans dossiersScope :
-          // (protection si une commande 2026 existe côté dossiers sans encore être dans commandesListe)
+          // Si aucun dossier 2026 dans commandesListe mais des dossiers STCCo 2026 en état commande dans dossiersScope :
           const cmdDosIdsSet = new Set(cmdsScope.map((c) => String(c.dossier_id)));
           dossiersScope.forEach((d) => {
+            if (_isPartenaireFin(d)) return;
             const et = _norm(d.etat);
             const yrD = _getAnneeDossier(d, null, null);
-            if (!cmdDosIdsSet.has(String(d.id)) && (et.includes("command") || et.includes("clotur")) && _parseNum(d.montant_commande) > 0) {
+            if (!cmdDosIdsSet.has(String(d.id)) && et.includes("command") && _parseNum(d.montant_commande) > 0) {
               const mtDA = _toDA(d.montant_commande, d.devise_commande || "€");
-              if (yrD === 2026) cmdDossiers2026DA += mtDA;
+              if (!hasExactDossiersCmdHelper && yrD === 2026) cmdDossiers2026DA += mtDA;
               resteCommandesNonFactureesGlobalDA += mtDA;
             }
           });
